@@ -1,6 +1,3 @@
-# Language models
-- 14 gpt: transformer on bpe tokens, scaled up, temperature / top-k sampling
-
 # Encoders (on top of 14)
 - 15 encoder: small bert, drop the causal mask, train with masked-token prediction
 - 16 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
