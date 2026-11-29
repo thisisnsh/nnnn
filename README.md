@@ -126,7 +126,9 @@ Each notebook writes out the code it introduces. When a later notebook reuses
 that code, a copy lives in `modules/`, and the later notebook imports it:
 
 ```python
-from modules.attention import MultiHeadAttention
+from modules import attention
+
+attention.MultiHeadAttention(...)
 ```
 
 The module copy can grow past the notebook version (e.g. `SelfAttention` in

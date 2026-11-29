@@ -9,8 +9,8 @@ class CharTokenizer:
 
     def train(self, text):
         self.vocab = sorted(set(text))
-        self.ctoi = {char: i for i, char in enumerate(iterable=self.vocab)}
-        self.itoc = dict(enumerate(iterable=self.vocab))
+        self.ctoi = {char: i for i, char in enumerate(self.vocab)}
+        self.itoc = dict(enumerate(self.vocab))
 
     def encode(self, text):
         return [self.ctoi[ch] for ch in text]
@@ -46,10 +46,10 @@ class BytePairEncoding:
         self.vocab = [(i,) for i in range(256)]
 
         for _ in range(self.num_merges):
-            frequent_pair = self._get_stats(ids)[0][0]
+            frequent_pair = self._get_stats(ids=ids)[0][0]
 
             new_id = len(self.vocab)
-            ids = self._merge(ids, frequent_pair, new_id)
+            ids = self._merge(ids=ids, pair=frequent_pair, new_id=new_id)
 
             self.vocab.append(frequent_pair)
 
@@ -61,7 +61,7 @@ class BytePairEncoding:
             if len(self.vocab[i]) == 1:
                 i += 1
                 continue
-            ids = self._merge(ids, self.vocab[i], i)
+            ids = self._merge(ids=ids, pair=self.vocab[i], new_id=i)
             i += 1
 
         return ids

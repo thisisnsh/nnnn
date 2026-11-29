@@ -17,4 +17,3 @@ class TokenAndPositionEmbedding(nn.Module):
         return self.token_embedding(x) + self.position_embedding(
             torch.arange(x.size(1))
         )
-

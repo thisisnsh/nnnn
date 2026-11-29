@@ -2,7 +2,7 @@ import torch
 
 
 def read_text(path="inputs-shakespeare.txt"):
-    with open(file=path, mode="r", encoding="utf-8") as f:
+    with open(path, mode="r", encoding="utf-8") as f:
         return f.read()
 
 

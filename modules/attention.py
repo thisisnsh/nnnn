@@ -23,7 +23,7 @@ class SelfAttention(nn.Module):
         tril = torch.tril(
             torch.ones(size=(sequence_len, sequence_len), dtype=torch.bool)
         )
-        self.register_buffer(name="mask", tensor=tril, persistent=False)
+        self.register_buffer("mask", tensor=tril, persistent=False)
 
     def forward(self, x):
         query = self.query(x)
@@ -34,8 +34,8 @@ class SelfAttention(nn.Module):
 
         scores = query @ key.transpose(dim0=-2, dim1=-1) * self.head_size**-0.5
         if self.causal:
-            scores = scores.masked_fill(mask=~self.mask[:T, :T], value=float("-inf"))
-        weights = torch.softmax(input=scores, dim=-1)
+            scores = scores.masked_fill(~self.mask[:T, :T], value=float("-inf"))
+        weights = torch.softmax(scores, dim=-1)
 
         return self.dropout(weights) @ value
 
