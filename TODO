@@ -1,27 +1,37 @@
-# Encoders (on top of 14)
-- 15 encoder: small bert, drop the causal mask, train with masked-token prediction
-- 16 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
-- 17 decision model: system 1, following the jeva paper (arxiv 2610.18773)
+# Transformers (12 decoder char-level, 13 bpe and 14 gpt are done)
+- 14 gpt: finish before moving on
+  - save the trained model + tokenizer merges (needed by 23 upcycling, 28 sft, 29 rl)
+  - move the bpe and transformer classes into .py files, import them in later notebooks
+  - optional: one Linear(E, 3E) for q/k/v instead of a list of heads, weight tying, lr warmup + cosine decay
+- 15 bert (encoder only): drop the causal mask, train with masked-token prediction
+- 16 encoder-decoder (original transformer / t5 style): cross-attention, decoder attends over the encoder's output
+  - toy seq2seq task with a checkable answer (reverse a string, add two numbers)
+  - teacher forcing in training, greedy decoding at the end, report exact-match accuracy
+- 17 vit (optional): encoder on image patches, classify mnist
+
+# Embeddings and decisions (on top of 15 and 16)
+- 18 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
+- 19 decision model: system 1, following the jeva paper (arxiv 2610.18773)
   - encode the request and each option separately (options never see each other -> no order bias)
-  - one decision block: request attends over the options, score = dot(request, option), softmax picks one
+  - one decision block: request attends over the options (cross-attention from 16), score = dot(request, option), softmax picks one
   - coverage gate: "none of these options fits" probability
   - typed outputs: choice, yes/no, score
   - calibration: check that 0.9 confidence is right 90% of the time
 
 # Mixture of experts (on top of 14)
-- 18 moe: several feed-forward experts + softmax router (every expert used)
-- 19 topk moe: route each token to top-k experts + load-balancing loss
-- 20 shared moe: always-on shared experts + routed experts
-- 21 upcycling: start an moe from a trained dense gpt's feed-forward weights
-- 22 multi-token prediction: extra heads predicting t+2, t+3 (works on dense or moe)
+- 20 moe: several feed-forward experts + softmax router (every expert used)
+- 21 topk moe: route each token to top-k experts + load-balancing loss
+- 22 shared moe: always-on shared experts + routed experts
+- 23 upcycling: start an moe from a trained dense gpt's feed-forward weights
+- 24 multi-token prediction: extra heads predicting t+2, t+3 (works on dense or moe)
 
 # Generative models (images, independent of the above)
-- 23 vae: encoder -> latent -> decoder, reparameterisation, kl loss
-- 24 gan: generator vs discriminator
+- 25 vae: encoder -> latent -> decoder, reparameterisation, kl loss
+- 26 gan: generator vs discriminator
 
 # Reinforcement learning
-- 25 rl: policy gradient (reinforce) on a small toy environment
-- 26 sft: fine-tune gpt on prompt -> answer pairs
-- 27 rl gpt: policy gradient on gpt with a checkable reward (grpo style)
-- 28 thinking gpt: reward correct final answers, let it learn to reason first
-- 29 rl moe: rl on the moe model, routing stability
+- 27 rl: policy gradient (reinforce) on a small toy environment
+- 28 sft: fine-tune gpt on prompt -> answer pairs
+- 29 rl gpt: policy gradient on gpt with a checkable reward (grpo style)
+- 30 thinking gpt: reward correct final answers, let it learn to reason first
+- 31 rl moe: rl on the moe model, routing stability
