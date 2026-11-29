@@ -1,0 +1,58 @@
+import torch
+import torch.nn as nn
+
+
+def train_rnn(model, optimizer, x_train, y_train, x_val, y_val, steps, batch_size):
+    for step in range(steps):
+        optimizer.zero_grad()
+
+        batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
+        x_batch = x_train[batch]
+        y_batch = y_train[batch]
+        train_logits, _ = model(x_batch)
+        train_loss = nn.functional.cross_entropy(
+            input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
+        )
+
+        if step % 1000 == 0 or step == steps - 1:
+            model.eval()
+            with torch.no_grad():
+                val_logits, _ = model(x_val)
+                val_loss = nn.functional.cross_entropy(
+                    input=val_logits.flatten(end_dim=1), target=y_val.flatten()
+                )
+                print(
+                    f"Step {step}: train loss = {train_loss.item()}, val loss = {val_loss.item()}"
+                )
+            model.train()
+
+        train_loss.backward()
+        optimizer.step()
+
+
+def train_causal(model, optimizer, x_train, y_train, x_val, y_val, steps, batch_size):
+    for step in range(steps):
+        optimizer.zero_grad()
+
+        batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
+        x_batch = x_train[batch]
+        y_batch = y_train[batch]
+        train_logits = model(x_batch)
+        train_loss = nn.functional.cross_entropy(
+            input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
+        )
+
+        if step % 1000 == 0 or step == steps - 1:
+            model.eval()
+            with torch.no_grad():
+                val_logits = model(x_val)
+                val_loss = nn.functional.cross_entropy(
+                    input=val_logits.flatten(end_dim=1), target=y_val.flatten()
+                )
+                print(
+                    f"Step {step}: train loss = {train_loss.item()}, val loss = {val_loss.item()}"
+                )
+            model.train()
+
+        train_loss.backward()
+        optimizer.step()

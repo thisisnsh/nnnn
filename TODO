@@ -1,13 +1,9 @@
-# Transformers (12 decoder char-level, 13 bpe and 14 gpt are done)
-- 14 gpt: finish before moving on
-  - save the trained model + tokenizer merges (needed by 23 upcycling, 28 sft, 29 rl)
-  - move the bpe and transformer classes into .py files, import them in later notebooks
-  - optional: one Linear(E, 3E) for q/k/v instead of a list of heads, weight tying, lr warmup + cosine decay
+# Transformers
 - 15 bert (encoder only): drop the causal mask, train with masked-token prediction
 - 16 encoder-decoder (original transformer / t5 style): cross-attention, decoder attends over the encoder's output
   - toy seq2seq task with a checkable answer (reverse a string, add two numbers)
   - teacher forcing in training, greedy decoding at the end, report exact-match accuracy
-- 17 vit (optional): encoder on image patches, classify mnist
+
 
 # Embeddings and decisions (on top of 15 and 16)
 - 18 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
@@ -35,3 +31,7 @@
 - 29 rl gpt: policy gradient on gpt with a checkable reward (grpo style)
 - 30 thinking gpt: reward correct final answers, let it learn to reason first
 - 31 rl moe: rl on the moe model, routing stability
+
+# Optionals
+- gpt: one Linear(E, 3E) for q/k/v instead of a list of heads, weight tying, lr warmup + cosine decay
+- vit: encoder on image patches, classify mnist

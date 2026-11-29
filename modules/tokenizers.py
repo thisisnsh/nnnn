@@ -1,6 +1,24 @@
 from collections import Counter
 
 
+class CharTokenizer:
+    def __init__(self):
+        self.vocab = []
+        self.ctoi = {}
+        self.itoc = {}
+
+    def train(self, text):
+        self.vocab = sorted(set(text))
+        self.ctoi = {char: i for i, char in enumerate(iterable=self.vocab)}
+        self.itoc = dict(enumerate(iterable=self.vocab))
+
+    def encode(self, text):
+        return [self.ctoi[ch] for ch in text]
+
+    def decode(self, ids):
+        return "".join(self.itoc[i] for i in ids)
+
+
 class BytePairEncoding:
     def __init__(self, num_merges):
         self.num_merges = num_merges
