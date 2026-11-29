@@ -1,6 +1,6 @@
 # Nishant's Neural Networks Notebook
 
-Learn neural networks practically with Nishant.
+What I create, I remember. What I consume, I forget. - Naval
 
 ## Notebooks
 
