@@ -1,7 +1,12 @@
 # Core
 torch
+# Not imported directly; torch warns at startup without it
 numpy
 
 # Jupyter
 notebook
 ipykernel
+
+# Formatting
+black[jupyter]
+isort
