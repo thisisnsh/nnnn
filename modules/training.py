@@ -42,7 +42,11 @@ def train(
     steps,
     batch_size,
     mask_tokens=None,
+    checkpoint_dict=None,
+    checkpoint_path=None,
 ):
+    best_val_loss = float("inf")
+
     if mask_tokens:
         x_val, y_val = mask_tokens(x_val)
 
@@ -67,9 +71,30 @@ def train(
                 val_loss = nn.functional.cross_entropy(
                     input=val_logits.flatten(end_dim=1), target=y_val.flatten()
                 )
+                # print the train and val loss
                 print(
                     f"Step {step}: train loss = {train_loss.item()}, val loss = {val_loss.item()}"
                 )
+
+                # calculate the masked accuracy
+                if mask_tokens:
+                    positions = y_val != -100
+                    predicted = val_logits.argmax(dim=-1)
+                    accuracy = (predicted[positions] == y_val[positions]).float().mean()
+                    print(f"Step {step}: masked accuracy: {accuracy.item()}")
+
+                # save the best model
+                if (
+                    checkpoint_dict
+                    and checkpoint_path
+                    and val_loss.item() < best_val_loss
+                ):
+                    best_val_loss = val_loss.item()
+                    torch.save(
+                        {"model": model.state_dict(), **checkpoint_dict},
+                        checkpoint_path,
+                    )
+
             model.train()
 
         train_loss.backward()
