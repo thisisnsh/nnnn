@@ -106,6 +106,16 @@ decoder with the BPE tokenizer, so the model predicts subword tokens instead of
 single characters. It adds dropout, and generates text with temperature and
 top-k sampling.
 
+### Transformer Encoder
+[`15-transformer-encoder.ipynb`](15-transformer-encoder.ipynb)
+
+An encoder-only transformer in the style of BERT. It is the same transformer
+as the GPT but without the causal mask, so every token can see the whole
+sequence. It is trained with masked-token prediction: 15% of tokens are picked,
+and of those 80% become a mask token, 10% become a random token and 10% stay
+the same. It reports accuracy on the masked tokens, and fills in a blank in a
+prompt.
+
 ### Coming next
 See [`TODO`](TODO).
 
@@ -134,3 +144,17 @@ attention.MultiHeadAttention(...)
 The module copy can grow past the notebook version (e.g. `SelfAttention` in
 `modules/attention.py` adds `causal` and `dropout`). Code that no later
 notebook reuses stays in its notebook only.
+
+## Checkpoints
+
+Notebooks 14 and 15 save the model with the best validation loss to
+`checkpoints/<notebook>.pth`, along with the BPE vocabulary and the model
+config, and load it back before generating. The folder is git-ignored, so run
+the training cell once before the prediction cells.
+
+## Formatting
+
+```
+black *.ipynb modules
+isort *.ipynb modules
+```
