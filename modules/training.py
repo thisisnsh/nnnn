@@ -2,7 +2,9 @@ import torch
 import torch.nn as nn
 
 
-def train_rnn(model, optimizer, x_train, y_train, x_val, y_val, steps, batch_size):
+def train_recurrent(
+    model, optimizer, x_train, y_train, x_val, y_val, steps, batch_size
+):
     for step in range(steps):
         optimizer.zero_grad()
 
@@ -30,13 +32,29 @@ def train_rnn(model, optimizer, x_train, y_train, x_val, y_val, steps, batch_siz
         optimizer.step()
 
 
-def train_causal(model, optimizer, x_train, y_train, x_val, y_val, steps, batch_size):
+def train(
+    model,
+    optimizer,
+    x_train,
+    y_train,
+    x_val,
+    y_val,
+    steps,
+    batch_size,
+    mask_tokens=None,
+):
+    if mask_tokens:
+        x_val, y_val = mask_tokens(x_val)
+
     for step in range(steps):
         optimizer.zero_grad()
 
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
         x_batch = x_train[batch]
         y_batch = y_train[batch]
+        if mask_tokens:
+            x_batch, y_batch = mask_tokens(x_train[batch])
+
         train_logits = model(x_batch)
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
