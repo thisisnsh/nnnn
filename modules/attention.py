@@ -2,11 +2,13 @@ import torch
 import torch.nn as nn
 
 
-class SelfAttention(nn.Module):
+class Attention(nn.Module):
     def __init__(self, causal, embedding_size, head_size, sequence_len, dropout):
         super().__init__()
 
         self.head_size = head_size
+
+        # See only previous positions when true, otherwise see all positions
         self.causal = causal
 
         self.query = nn.Linear(
@@ -25,10 +27,16 @@ class SelfAttention(nn.Module):
         )
         self.register_buffer("mask", tensor=tril, persistent=False)
 
-    def forward(self, x):
+    def forward(self, x, context=None):
+        # Self-attention, x attends to itself, when context is not given
+        # Cross-attention, queries from x, keys/values from context (encoder memory), when context is given
+
+        if context is None:
+            context = x
+
         query = self.query(x)
-        key = self.key(x)
-        value = self.value(x)
+        key = self.key(context)
+        value = self.value(context)
 
         T = x.size(1)
 
@@ -45,7 +53,7 @@ class MultiHeadAttention(nn.Module):
         super().__init__()
         self.heads = nn.ModuleList(
             [
-                SelfAttention(
+                Attention(
                     causal=causal,
                     embedding_size=embedding_size,
                     head_size=embedding_size // head_count,
@@ -60,10 +68,10 @@ class MultiHeadAttention(nn.Module):
         )
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self, x):
+    def forward(self, x, context=None):
         head_outputs = []
         for head in self.heads:
-            head_output = head(x)
+            head_output = head(x, context)
             head_outputs.append(head_output)
         proj = self.projection(torch.cat(head_outputs, dim=-1))
         return self.dropout(proj)

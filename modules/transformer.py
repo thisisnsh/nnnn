@@ -18,21 +18,41 @@ class FeedForward(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, causal, embedding_size, head_count, sequence_len, dropout):
+    def __init__(
+        self, causal, embedding_size, head_count, sequence_len, dropout, cross=False
+    ):
         super().__init__()
-        self.attention = attention.MultiHeadAttention(
+        if cross and not causal:
+            raise ValueError("Cross-attention requires causal self-attention")
+
+        self.cross = cross
+
+        self.layer_norm1 = nn.LayerNorm(embedding_size)
+        self.self_attention = attention.MultiHeadAttention(
             causal=causal,
             embedding_size=embedding_size,
             head_count=head_count,
             sequence_len=sequence_len,
             dropout=dropout,
         )
-        self.layer_norm1 = nn.LayerNorm(embedding_size)
-        self.feed_forward = FeedForward(embedding_size=embedding_size, dropout=dropout)
-        self.layer_norm2 = nn.LayerNorm(embedding_size)
 
-    def forward(self, x):
-        x = x + self.attention(self.layer_norm1(x))
+        if cross:
+            self.layer_norm3 = nn.LayerNorm(embedding_size)
+            self.cross_attention = attention.MultiHeadAttention(
+                causal=False,
+                embedding_size=embedding_size,
+                head_count=head_count,
+                sequence_len=sequence_len,
+                dropout=dropout,
+            )
+
+        self.layer_norm2 = nn.LayerNorm(embedding_size)
+        self.feed_forward = FeedForward(embedding_size=embedding_size, dropout=dropout)
+
+    def forward(self, x, memory=None):
+        x = x + self.self_attention(self.layer_norm1(x))
+        if self.cross:
+            x = x + self.cross_attention(self.layer_norm3(x), memory)
         x = x + self.feed_forward(self.layer_norm2(x))
         return x
 

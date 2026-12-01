@@ -141,7 +141,7 @@ from modules import attention
 attention.MultiHeadAttention(...)
 ```
 
-The module copy can grow past the notebook version (e.g. `SelfAttention` in
+The module copy can grow past the notebook version (e.g. `Attention` in
 `modules/attention.py` adds `causal` and `dropout`). Code that no later
 notebook reuses stays in its notebook only.
 
