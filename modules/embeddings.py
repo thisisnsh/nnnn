@@ -15,5 +15,5 @@ class TokenAndPositionEmbedding(nn.Module):
 
     def forward(self, x):
         return self.token_embedding(x) + self.position_embedding(
-            torch.arange(x.size(1))
+            torch.arange(x.size(1), device=x.device)
         )

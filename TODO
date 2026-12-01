@@ -1,5 +1,3 @@
-- mps device
-
 # Transformers
 - 16 encoder-decoder (original transformer / t5 style): cross-attention, decoder attends over the encoder's output
   - toy seq2seq task with a checkable answer (reverse a string, add two numbers)

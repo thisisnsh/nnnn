@@ -12,7 +12,6 @@ def split_text(data, ratio=0.9):
 
 
 def make_sequences(ids, sequence_len, step, shift=1):
-    # x is a window of tokens, y is the same window shifted by one
     ids = torch.tensor(ids, dtype=torch.long)
     if shift > 0:
         x = ids[:-shift].unfold(dimension=0, size=sequence_len, step=step)

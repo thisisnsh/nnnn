@@ -8,14 +8,17 @@ def train_recurrent(
     for step in range(steps):
         optimizer.zero_grad()
 
+        # create batches
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
-        x_batch = x_train[batch]
-        y_batch = y_train[batch]
+        x_batch, y_batch = x_train[batch], y_train[batch]
+
+        # forward pass
         train_logits, _ = model(x_batch)
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
         )
 
+        # evaluation
         if step % 1000 == 0 or step == steps - 1:
             model.eval()
             with torch.no_grad():
@@ -28,42 +31,48 @@ def train_recurrent(
                 )
             model.train()
 
+        # backward pass
         train_loss.backward()
+
+        # update parameters
         optimizer.step()
 
 
 def train(
-    model,
-    optimizer,
-    x_train,
-    y_train,
-    x_val,
-    y_val,
-    steps,
-    batch_size,
-    mask_tokens=None,
-    checkpoint_dict=None,
-    checkpoint_path=None,
+    model, optimizer, x_train, y_train, x_val, y_val, steps, batch_size, # fmt: skip
+    mask_tokens=None, checkpoint_dict=None, checkpoint_path=None # fmt: skip
 ):
+    device = next(model.parameters()).device
+
+    # initialize the best validation loss to save the best model
     best_val_loss = float("inf")
 
+    # mask tokens for encoder
     if mask_tokens:
         x_val, y_val = mask_tokens(x_val)
+
+    x_val, y_val = x_val.to(device), y_val.to(device)
 
     for step in range(steps):
         optimizer.zero_grad()
 
+        # create batches
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
-        x_batch = x_train[batch]
-        y_batch = y_train[batch]
-        if mask_tokens:
-            x_batch, y_batch = mask_tokens(x_train[batch])
+        x_batch, y_batch = x_train[batch], y_train[batch]
 
+        # mask tokens for encoder
+        if mask_tokens:
+            x_batch, y_batch = mask_tokens(x_batch)
+
+        x_batch, y_batch = x_batch.to(device), y_batch.to(device)
+
+        # forward pass
         train_logits = model(x_batch)
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
         )
 
+        # evaluation
         if step % 1000 == 0 or step == steps - 1:
             model.eval()
             with torch.no_grad():
@@ -97,5 +106,8 @@ def train(
 
             model.train()
 
+        # backward pass
         train_loss.backward()
+
+        # update parameters
         optimizer.step()
