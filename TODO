@@ -57,3 +57,4 @@
 - self-rewriting model (arxiv 2611.21885): the model edits its own weights, keep an edit only if paired accuracy goes up
   - paper: only 27b improved, 2b-9b broke or did nothing, so a tiny gpt can't write its own edits
   - toy version: outer loop proposes weight edits to a small gpt on a checkable task, paired test on held-out problems, keep or revert
+- matmul improvements 

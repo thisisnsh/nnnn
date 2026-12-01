@@ -84,8 +84,8 @@ attention and a causal mask, plus learned token and position embeddings.
 Instead of a plain average, each character learns which earlier characters
 matter.
 
-### Transformer Decoder
-[`12-transformer-decoder.ipynb`](12-transformer-decoder.ipynb)
+### Decoder Transformer
+[`12-decoder-transformer.ipynb`](12-decoder-transformer.ipynb)
 
 A decoder-only transformer, the architecture behind GPT. It stacks blocks of
 multi-head attention and a feed-forward network, with residual connections and
@@ -106,8 +106,8 @@ decoder with the BPE tokenizer, so the model predicts subword tokens instead of
 single characters. It adds dropout, and generates text with temperature and
 top-k sampling.
 
-### Transformer Encoder
-[`15-transformer-encoder.ipynb`](15-transformer-encoder.ipynb)
+### Encoder Transformer
+[`15-encoder-transformer.ipynb`](15-encoder-transformer.ipynb)
 
 An encoder-only transformer in the style of BERT. It is the same transformer
 as the GPT but without the causal mask, so every token can see the whole
