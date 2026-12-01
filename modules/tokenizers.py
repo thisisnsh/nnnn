@@ -20,8 +20,8 @@ class CharTokenizer:
 
 
 class BytePairEncoding:
-    def __init__(self, num_merges):
-        self.num_merges = num_merges
+    def __init__(self, merge_count):
+        self.merge_count = merge_count
         self.vocab = []
 
     def _get_stats(self, ids):
@@ -45,7 +45,7 @@ class BytePairEncoding:
 
         self.vocab = [(i,) for i in range(256)]
 
-        for _ in range(self.num_merges):
+        for _ in range(self.merge_count):
             frequent_pair = self._get_stats(ids=ids)[0][0]
 
             new_id = len(self.vocab)
@@ -67,7 +67,7 @@ class BytePairEncoding:
         return ids
 
     def decode(self, ids):
-        for _ in range(self.num_merges):
+        for _ in range(self.merge_count):
             output = []
             i = 0
             while i < len(ids):

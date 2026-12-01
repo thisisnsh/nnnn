@@ -1,9 +1,11 @@
 import torch
 import torch.nn as nn
 
+# B: batch size, T: sequence length, S: memory length, E: embedding size, K: head size (d_k)
+
 
 class Attention(nn.Module):
-    def __init__(self, causal, embedding_size, head_size, sequence_len, dropout):
+    def __init__(self, max_sequence_length, embedding_size, head_size, dropout, causal):
         super().__init__()
 
         self.head_size = head_size
@@ -23,55 +25,64 @@ class Attention(nn.Module):
         self.dropout = nn.Dropout(dropout)
 
         tril = torch.tril(
-            torch.ones(size=(sequence_len, sequence_len), dtype=torch.bool)
+            torch.ones(
+                size=(max_sequence_length, max_sequence_length), dtype=torch.bool
+            )
         )
         self.register_buffer("mask", tensor=tril, persistent=False)
 
-    def forward(self, x, context=None):
-        # Self-attention, x attends to itself, when context is not given
-        # Cross-attention, queries from x, keys/values from context (encoder memory), when context is given
+    def forward(self, x, memory=None):
+        # Self-attention, x attends to itself, when memory is not given
+        # Cross-attention, queries from x, keys/values from memory (encoder output), when memory is given
 
-        if context is None:
-            context = x
+        # x: (B, T, E), memory: (B, S, E), S = T for self-attention
+        if memory is None:
+            memory = x
 
-        query = self.query(x)
-        key = self.key(context)
-        value = self.value(context)
+        query = self.query(x)  # (B, T, K)
+        key = self.key(memory)  # (B, S, K)
+        value = self.value(memory)  # (B, S, K)
 
         T = x.size(1)
 
+        # (B, T, K) @ (B, K, S) -> (B, T, S)
         scores = query @ key.transpose(dim0=-2, dim1=-1) * self.head_size**-0.5
         if self.causal:
             scores = scores.masked_fill(~self.mask[:T, :T], value=float("-inf"))
-        weights = torch.softmax(scores, dim=-1)
+        weights = torch.softmax(scores, dim=-1)  # (B, T, S)
 
+        # (B, T, S) @ (B, S, K) -> (B, T, K)
         return self.dropout(weights) @ value
 
 
 class MultiHeadAttention(nn.Module):
-    def __init__(self, causal, embedding_size, head_count, sequence_len, dropout):
+    def __init__(
+        self, max_sequence_length, embedding_size, head_count, dropout, causal
+    ):
         super().__init__()
         self.heads = nn.ModuleList(
             [
                 Attention(
-                    causal=causal,
+                    max_sequence_length=max_sequence_length,
                     embedding_size=embedding_size,
                     head_size=embedding_size // head_count,
-                    sequence_len=sequence_len,
                     dropout=dropout,
+                    causal=causal,
                 )
                 for _ in range(head_count)
             ]
         )
-        self.projection = nn.Linear(
+        self.output_projection = nn.Linear(
             in_features=embedding_size, out_features=embedding_size
         )
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self, x, context=None):
+    def forward(self, x, memory=None):
+        # x: (B, T, E), memory: (B, S, E)
         head_outputs = []
         for head in self.heads:
-            head_output = head(x, context)
+            head_output = head(x, memory)  # (B, T, K)
             head_outputs.append(head_output)
-        proj = self.projection(torch.cat(head_outputs, dim=-1))
-        return self.dropout(proj)
+        # head_count * (B, T, K) -> (B, T, E), since K = E // head_count
+        concatenated = torch.cat(head_outputs, dim=-1)
+        return self.dropout(self.output_projection(concatenated))  # (B, T, E)

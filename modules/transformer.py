@@ -2,6 +2,8 @@ import torch.nn as nn
 
 from modules import attention, embeddings
 
+# B: batch size, T: sequence length, S: memory length, E: embedding size, V: vocab size
+
 
 class FeedForward(nn.Module):
     def __init__(self, embedding_size, dropout):
@@ -14,77 +16,84 @@ class FeedForward(nn.Module):
         )
 
     def forward(self, x):
+        # (B, T, E) -> (B, T, 4E) -> (B, T, E)
         return self.layers(x)
 
 
 class Block(nn.Module):
     def __init__(
-        self, causal, embedding_size, head_count, sequence_len, dropout, cross=False
+        self,
+        max_sequence_length,
+        embedding_size,
+        head_count,
+        dropout,
+        causal_self_attention,
+        cross_attention=False,
     ):
         super().__init__()
-        if cross and not causal:
-            raise ValueError("Cross-attention requires causal self-attention")
+        if cross_attention and not causal_self_attention:
+            raise ValueError("Cross-attention requires causal_self_attention")
 
-        self.cross = cross
-
-        self.layer_norm1 = nn.LayerNorm(embedding_size)
+        self.self_attention_norm = nn.LayerNorm(embedding_size)
         self.self_attention = attention.MultiHeadAttention(
-            causal=causal,
+            max_sequence_length=max_sequence_length,
             embedding_size=embedding_size,
             head_count=head_count,
-            sequence_len=sequence_len,
             dropout=dropout,
+            causal=causal_self_attention,
         )
 
-        if cross:
-            self.layer_norm3 = nn.LayerNorm(embedding_size)
+        self.cross_attention = None
+        if cross_attention:
+            self.cross_attention_norm = nn.LayerNorm(embedding_size)
             self.cross_attention = attention.MultiHeadAttention(
-                causal=False,
+                max_sequence_length=max_sequence_length,
                 embedding_size=embedding_size,
                 head_count=head_count,
-                sequence_len=sequence_len,
                 dropout=dropout,
+                causal=False,
             )
 
-        self.layer_norm2 = nn.LayerNorm(embedding_size)
+        self.feed_forward_norm = nn.LayerNorm(embedding_size)
         self.feed_forward = FeedForward(embedding_size=embedding_size, dropout=dropout)
 
     def forward(self, x, memory=None):
-        x = x + self.self_attention(self.layer_norm1(x))
-        if self.cross:
-            x = x + self.cross_attention(self.layer_norm3(x), memory)
-        x = x + self.feed_forward(self.layer_norm2(x))
+        # x: (B, T, E), memory: (B, S, E) encoder output for cross-attention
+        x = x + self.self_attention(self.self_attention_norm(x))  # (B, T, E)
+        if self.cross_attention is not None:
+            x = x + self.cross_attention(self.cross_attention_norm(x), memory)
+        x = x + self.feed_forward(self.feed_forward_norm(x))  # (B, T, E)
         return x
 
 
 class Transformer(nn.Module):
     def __init__(
         self,
-        causal,
-        vocab_size,
+        max_sequence_length,
         embedding_size,
-        sequence_len,
+        vocab_size,
         head_count,
-        layer_count,
+        block_count,
         dropout,
+        causal_self_attention,
     ):
         super().__init__()
         self.layers = nn.Sequential(
             embeddings.TokenAndPositionEmbedding(
-                vocab_size=vocab_size,
+                max_sequence_length=max_sequence_length,
                 embedding_size=embedding_size,
-                sequence_len=sequence_len,
+                vocab_size=vocab_size,
             ),
             nn.Sequential(
                 *[
                     Block(
-                        causal=causal,
+                        max_sequence_length=max_sequence_length,
                         embedding_size=embedding_size,
                         head_count=head_count,
-                        sequence_len=sequence_len,
                         dropout=dropout,
+                        causal_self_attention=causal_self_attention,
                     )
-                    for _ in range(layer_count)
+                    for _ in range(block_count)
                 ]
             ),
             nn.LayerNorm(embedding_size),
@@ -92,4 +101,5 @@ class Transformer(nn.Module):
         )
 
     def forward(self, x):
+        # (B, T) token ids -> (B, T, E) -> blocks -> (B, T, V) logits
         return self.layers(x)
