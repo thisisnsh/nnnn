@@ -14,8 +14,7 @@ def train_recurrent(
         # (B, T)
         x_batch, y_batch = x_train[batch], y_train[batch]
 
-        # forward pass
-        # (B, T, V)
+        # forward pass, (B, T, V)
         train_logits, _ = model(x_batch)
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
@@ -71,8 +70,7 @@ def train(
 
         x_batch, y_batch = x_batch.to(device), y_batch.to(device)
 
-        # forward pass
-        # (B, T, V)
+        # forward pass, (B, T, V)
         train_logits = model(x_batch)
 
         # (B * T, V) logits against (B * T,) targets

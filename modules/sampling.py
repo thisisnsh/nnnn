@@ -6,8 +6,7 @@ def sample_recurrent(model, tokenizer, prompt, max_new_tokens):
 
     model.eval()
     with torch.inference_mode():
-        # single batch input
-        # (1, T)
+        # single batch input, (1, T)
         token_ids = torch.tensor(
             [tokenizer.encode(text=prompt)], dtype=torch.long, device=device
         )
@@ -20,8 +19,7 @@ def sample_recurrent(model, tokenizer, prompt, max_new_tokens):
             # (1, T, V)
             logits, state = model(input_ids, state)
 
-            # next token logits
-            # (V,)
+            # next token logits, (V,)
             logits = logits[0, -1, :]
 
             # (V,)
@@ -46,19 +44,16 @@ def sample(model, tokenizer, prompt, max_sequence_length, max_new_tokens):
 
     model.eval()
     with torch.inference_mode():
-        # single batch input
-        # (1, T)
+        # single batch input, (1, T)
         token_ids = torch.tensor(
             [tokenizer.encode(text=prompt)], dtype=torch.long, device=device
         )
 
         for _ in range(max_new_tokens):
-            # no state: re-read at most the last max_sequence_length tokens every step
-            # (1, T, V)
+            # no state: re-read at most the last max_sequence_length tokens every step, (1, T, V)
             logits = model(token_ids[:, -max_sequence_length:])
 
-            # next token logits
-            # (V,)
+            # next token logits, (V,)
             logits = logits[0, -1, :]
 
             # (V,)
@@ -81,8 +76,7 @@ def sample_top_k(
 
     model.eval()
     with torch.inference_mode():
-        # single batch input
-        # (1, T)
+        # single batch input, (1, T)
         token_ids = torch.tensor(
             [tokenizer.encode(text=prompt)], dtype=torch.long, device=device
         )
@@ -91,15 +85,13 @@ def sample_top_k(
             # (1, T, V)
             logits = model(token_ids[:, -max_sequence_length:])
 
-            # next token logits
-            # (V,)
+            # next token logits, (V,)
             logits = logits[0, -1, :]
 
             # temperature scaling
             logits = logits / temperature
 
-            # top-k sampling, masking the low-probability tokens with -inf
-            # (k,)
+            # top-k sampling, masking the low-probability tokens with -inf, (k,)
             _, indices = torch.topk(input=logits, k=k, dim=-1)
 
             # (V,)
