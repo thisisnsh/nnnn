@@ -1,8 +1,6 @@
 import torch
 import torch.nn as nn
 
-# B: batch size, T: sequence length, V: vocab size
-
 
 def train_recurrent(
     model, optimizer, x_train, y_train, x_val, y_val, batch_size, steps
@@ -12,10 +10,13 @@ def train_recurrent(
 
         # create batches
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
-        x_batch, y_batch = x_train[batch], y_train[batch]  # (B, T)
+
+        # (B, T)
+        x_batch, y_batch = x_train[batch], y_train[batch]
 
         # forward pass
-        train_logits, _ = model(x_batch)  # (B, T, V)
+        # (B, T, V)
+        train_logits, _ = model(x_batch)
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
         )
@@ -60,7 +61,9 @@ def train(
 
         # create batches
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
-        x_batch, y_batch = x_train[batch], y_train[batch]  # (B, T)
+
+        # (B, T)
+        x_batch, y_batch = x_train[batch], y_train[batch]
 
         # mask tokens for encoder
         if mask_tokens:
@@ -69,7 +72,9 @@ def train(
         x_batch, y_batch = x_batch.to(device), y_batch.to(device)
 
         # forward pass
-        train_logits = model(x_batch)  # (B, T, V)
+        # (B, T, V)
+        train_logits = model(x_batch)
+
         # (B * T, V) logits against (B * T,) targets
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
@@ -91,7 +96,9 @@ def train(
                 # calculate the masked accuracy
                 if mask_tokens:
                     positions = y_val != -100
-                    predicted = val_logits.argmax(dim=-1)  # (B, T)
+
+                    # (B, T)
+                    predicted = val_logits.argmax(dim=-1)
                     accuracy = (predicted[positions] == y_val[positions]).float().mean()
                     print(f"Step {step}: masked accuracy: {accuracy.item()}")
 

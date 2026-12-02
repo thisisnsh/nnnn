@@ -2,8 +2,6 @@ import torch.nn as nn
 
 from modules import attention, embeddings
 
-# B: batch size, T: sequence length, S: memory length, E: embedding size, V: vocab size
-
 
 class FeedForward(nn.Module):
     def __init__(self, embedding_size, dropout):
@@ -59,10 +57,14 @@ class Block(nn.Module):
 
     def forward(self, x, memory=None):
         # x: (B, T, E), memory: (B, S, E) encoder output for cross-attention
-        x = x + self.self_attention(self.self_attention_norm(x))  # (B, T, E)
+
+        # (B, T, E)
+        x = x + self.self_attention(self.self_attention_norm(x))
         if self.cross_attention is not None:
             x = x + self.cross_attention(self.cross_attention_norm(x), memory)
-        x = x + self.feed_forward(self.feed_forward_norm(x))  # (B, T, E)
+
+        # (B, T, E)
+        x = x + self.feed_forward(self.feed_forward_norm(x))
         return x
 
 

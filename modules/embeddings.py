@@ -1,8 +1,6 @@
 import torch
 import torch.nn as nn
 
-# B: batch size, T: sequence length, E: embedding size, V: vocab size
-
 
 class TokenAndPositionEmbedding(nn.Module):
     def __init__(self, max_sequence_length, embedding_size, vocab_size):
@@ -17,6 +15,9 @@ class TokenAndPositionEmbedding(nn.Module):
 
     def forward(self, x):
         # x: (B, T) token ids
-        positions = torch.arange(x.size(1), device=x.device)  # (T,)
+
+        # (T,)
+        positions = torch.arange(x.size(1), device=x.device)
+
         # (B, T, E) + (T, E) broadcasts to (B, T, E)
         return self.token_embedding(x) + self.position_embedding(positions)

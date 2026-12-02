@@ -1,8 +1,6 @@
 import torch
 import torch.nn as nn
 
-# B: batch size, T: sequence length, S: memory length, E: embedding size, K: head size (d_k)
-
 
 class Attention(nn.Module):
     def __init__(self, max_sequence_length, embedding_size, head_size, dropout, causal):
@@ -39,9 +37,14 @@ class Attention(nn.Module):
         if memory is None:
             memory = x
 
-        query = self.query(x)  # (B, T, K)
-        key = self.key(memory)  # (B, S, K)
-        value = self.value(memory)  # (B, S, K)
+        # (B, T, K)
+        query = self.query(x)
+
+        # (B, S, K)
+        key = self.key(memory)
+
+        # (B, S, K)
+        value = self.value(memory)
 
         T = x.size(1)
 
@@ -49,7 +52,9 @@ class Attention(nn.Module):
         scores = query @ key.transpose(dim0=-2, dim1=-1) * self.head_size**-0.5
         if self.causal:
             scores = scores.masked_fill(~self.mask[:T, :T], value=float("-inf"))
-        weights = torch.softmax(scores, dim=-1)  # (B, T, S)
+
+        # (B, T, S)
+        weights = torch.softmax(scores, dim=-1)
 
         # (B, T, S) @ (B, S, K) -> (B, T, K)
         return self.dropout(weights) @ value
@@ -81,8 +86,12 @@ class MultiHeadAttention(nn.Module):
         # x: (B, T, E), memory: (B, S, E)
         head_outputs = []
         for head in self.heads:
-            head_output = head(x, memory)  # (B, T, K)
+            # (B, T, K)
+            head_output = head(x, memory)
             head_outputs.append(head_output)
+
         # head_count * (B, T, K) -> (B, T, E), since K = E // head_count
         concatenated = torch.cat(head_outputs, dim=-1)
-        return self.dropout(self.output_projection(concatenated))  # (B, T, E)
+
+        # (B, T, E)
+        return self.dropout(self.output_projection(concatenated))
