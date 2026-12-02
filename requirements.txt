@@ -2,6 +2,7 @@
 torch
 # Not imported directly; torch warns at startup without it
 numpy
+regex
 
 # Jupyter
 notebook
