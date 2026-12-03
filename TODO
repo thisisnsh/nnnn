@@ -3,19 +3,26 @@
   - toy seq2seq task with a checkable answer (reverse a string, add two numbers)
   - teacher forcing in training, greedy decoding at the end, report exact-match accuracy
 
-# Tokenizers (on top of 13)
-- 17 regex bpe (gpt-2 / tiktoken style): split text into words, numbers, punctuation first so merges never cross them
+# Tokenizers
 - 18 wordpiece (bert): merge the pair with the best likelihood gain instead of the most frequent, ## for word continuations
 - 19 unigram (sentencepiece): raw text in, ▁ for spaces, start from a big vocab and prune it with em
   - compare bpe, wordpiece and unigram on the same text: vocab, tokens per word, how they split rare words
+- improve performance 
 
-# BERT (on top of 15 and 18)
+# BERT 
 - 20 bert: what 15 skips
   - wordpiece tokens, [CLS] and [SEP], segment embeddings for sentence a / sentence b
   - pretrain with masked-token prediction + next-sentence prediction
   - fine-tune [CLS] on a small classification task, compare against training from scratch
 
-# Embeddings and decisions (on top of 15 and 16)
+# Mixture of experts 
+- 25 moe: several feed-forward experts + softmax router (every expert used)
+- 26 topk moe: route each token to top-k experts + load-balancing loss
+- 27 shared moe: always-on shared experts + routed experts
+- 28 upcycling: start an moe from a trained dense gpt's feed-forward weights
+- 29 multi-token prediction: extra heads predicting t+2, t+3 (works on dense or moe)
+
+# Embeddings and decisions 
 - 21 word2vec: skip-gram with negative sampling on shakespeare words
   - nearest neighbours, analogies (king - man + woman)
 - 22 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
@@ -29,13 +36,6 @@
   - coverage gate: "none of these options fits" probability
   - typed outputs: choice, yes/no, score
   - calibration: check that 0.9 confidence is right 90% of the time
-
-# Mixture of experts (on top of 14)
-- 25 moe: several feed-forward experts + softmax router (every expert used)
-- 26 topk moe: route each token to top-k experts + load-balancing loss
-- 27 shared moe: always-on shared experts + routed experts
-- 28 upcycling: start an moe from a trained dense gpt's feed-forward weights
-- 29 multi-token prediction: extra heads predicting t+2, t+3 (works on dense or moe)
 
 # Generative models (images, independent of the above)
 - 30 vae: encoder -> latent -> decoder, reparameterisation, kl loss
