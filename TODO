@@ -4,7 +4,6 @@
   - teacher forcing in training, greedy decoding at the end, report exact-match accuracy
 
 # Tokenizers
-- 18 wordpiece (bert): merge the pair with the best likelihood gain instead of the most frequent, ## for word continuations
 - 19 unigram (sentencepiece): raw text in, ▁ for spaces, start from a big vocab and prune it with em
   - compare bpe, wordpiece and unigram on the same text: vocab, tokens per word, how they split rare words
 - improve performance 
