@@ -25,8 +25,7 @@ class BytePairEncoding:
         self.vocab = []
 
     def _get_stats(self, ids):
-        stats = Counter(zip(ids, ids[1:]))
-        return sorted(stats.items(), key=lambda x: x[1], reverse=True)
+        return Counter(zip(ids, ids[1:]))
 
     def _merge(self, ids, pair, new_id):
         new_ids = []
@@ -46,7 +45,8 @@ class BytePairEncoding:
         self.vocab = [(i,) for i in range(256)]
 
         for _ in range(self.merge_count):
-            frequent_pair = self._get_stats(ids=ids)[0][0]
+            stats = self._get_stats(ids=ids)
+            frequent_pair = max(stats, key=stats.get)
 
             new_id = len(self.vocab)
             ids = self._merge(ids=ids, pair=frequent_pair, new_id=new_id)
@@ -66,13 +66,16 @@ class BytePairEncoding:
 
         return ids
 
-    def decode(self, ids):
-        for _ in range(self.merge_count):
-            output = []
-            i = 0
-            while i < len(ids):
-                output.extend(self.vocab[ids[i]])
-                i += 1
-            ids = output
+    def _token_bytes(self):
+        # token id -> its bytes, merged tokens are the bytes of their pair
+        token_bytes = []
+        for token in self.vocab:
+            if len(token) == 1:
+                token_bytes.append(bytes(token))
+            else:
+                token_bytes.append(token_bytes[token[0]] + token_bytes[token[1]])
+        return token_bytes
 
-        return bytes(ids).decode("utf-8", errors="replace")
+    def decode(self, ids):
+        token_bytes = self._token_bytes()
+        return b"".join(token_bytes[i] for i in ids).decode("utf-8", errors="replace")

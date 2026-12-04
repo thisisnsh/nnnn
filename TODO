@@ -3,11 +3,6 @@
   - toy seq2seq task with a checkable answer (reverse a string, add two numbers)
   - teacher forcing in training, greedy decoding at the end, report exact-match accuracy
 
-# Tokenizers
-- 19 unigram (sentencepiece): raw text in, ▁ for spaces, start from a big vocab and prune it with em
-  - compare bpe, wordpiece and unigram on the same text: vocab, tokens per word, how they split rare words
-- improve performance 
-
 # BERT 
 - 20 bert: what 15 skips
   - wordpiece tokens, [CLS] and [SEP], segment embeddings for sentence a / sentence b
