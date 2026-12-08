@@ -116,6 +116,52 @@ and of those 80% become a mask token, 10% become a random token and 10% stay
 the same. It reports accuracy on the masked tokens, and fills in a blank in a
 prompt.
 
+### Encoder-Decoder Transformer
+[`16-encoder-decoder-transformer.ipynb`](16-encoder-decoder-transformer.ipynb)
+
+The original encoder-decoder transformer. The encoder reads the source with no
+causal mask, and the decoder attends to its own earlier tokens and, through
+cross-attention, to the encoder's output. It learns a toy task with a
+checkable answer: reversing a string of random letters. It trains with teacher
+forcing, decodes greedily from a begin-of-sequence token, and reports
+exact-match accuracy.
+
+### Regex Byte Pair Encoding
+[`17-regex-byte-pair-encoding.ipynb`](17-regex-byte-pair-encoding.ipynb)
+
+BPE as GPT-2 and GPT-4 tokenizers do it. A regex first splits the text into
+chunks (contractions, words, numbers, punctuation, whitespace), and merges
+are learned within each chunk, so a token never crosses a word boundary.
+
+### WordPiece Encoding
+[`18-wordpiece-encoding.ipynb`](18-wordpiece-encoding.ipynb)
+
+The WordPiece tokenizer used by BERT. Instead of merging the most frequent
+pair, it merges the pair with the highest count relative to the counts of its
+two parts. Pieces that continue a word start with `##`, encoding takes the
+longest matching piece first, and special tokens like `[CLS]`, `[SEP]` and
+`[MASK]` are part of the vocabulary.
+
+### Unigram SentencePiece Encoding
+[`19-unigram-sentencepiece-encoding.ipynb`](19-unigram-sentencepiece-encoding.ipynb)
+
+A unigram language model tokenizer, as in SentencePiece. Spaces become `▁` so
+raw text goes in with no pre-splitting on whitespace. It starts from a large
+vocabulary of common substrings, gives each token a probability, finds the
+most likely split of each word with the Viterbi algorithm, and shrinks the
+vocabulary with expectation-maximization (EM), dropping the tokens whose
+removal hurts the likelihood least.
+
+### Bidirectional Encoder Representations from Transformers
+[`20-bidirectional-encoder-representations-from-transformers.ipynb`](20-bidirectional-encoder-representations-from-transformers.ipynb)
+
+BERT as in the paper. It uses the WordPiece tokenizer, `[CLS]` and `[SEP]`
+tokens, segment embeddings for sentence A and sentence B, and a padding mask.
+It is pretrained on two tasks at once: masked-token prediction and next
+sentence prediction. It uses learning-rate warmup with linear decay. It is then
+fine-tuned on a CoLA-style acceptability task, telling a real sentence from the
+same words shuffled, with a new classifier on the `[CLS]` output.
+
 ### Coming next
 See [`TODO`](TODO).
 
@@ -147,10 +193,16 @@ notebook reuses stays in its notebook only.
 
 ## Checkpoints
 
-Notebooks 14 and 15 save the model with the best validation loss to
-`checkpoints/<notebook>.pth`, along with the BPE vocabulary and the model
-config, and load it back before generating. The folder is git-ignored, so run
-the training cell once before the prediction cells.
+Notebooks 14, 15 and 20 save the model with the best validation loss to
+`checkpoints/<notebook>.pth`, along with the tokenizer vocabulary and the model
+config, and load it back before predicting (20 loads it before fine-tuning).
+The folder is git-ignored, so run the training cell once before the cells
+after it.
+
+## Devices
+
+Notebooks that train on an accelerator pick one with `devices.get_device()`
+from `modules/`: CUDA if available, then Apple's MPS, then the CPU.
 
 ## Formatting
 
