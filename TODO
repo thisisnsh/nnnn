@@ -1,30 +1,28 @@
- # Transformers
-- 16 encoder-decoder (original transformer / t5 style): cross-attention, decoder attends over the encoder's output
-  - toy seq2seq task with a checkable answer (reverse a string, add two numbers)
-  - teacher forcing in training, greedy decoding at the end, report exact-match accuracy
-
-# BERT 
-- 20 bert: what 15 skips
-  - wordpiece tokens, [CLS] and [SEP], segment embeddings for sentence a / sentence b
-  - pretrain with masked-token prediction + next-sentence prediction
-  - fine-tune [CLS] on a small classification task, compare against training from scratch
+# Sequence to sequence
+- 21 seq2seq (sutskever et al. 2014, the original): lstm encoder reads the source, its final (h, c) is the only thing the lstm decoder gets
+  - toy task with a checkable answer and variable lengths, eos ends the output, minibatches of one length (as in the paper)
+  - teacher forcing in training, greedy decoding until eos, exact match by length
+  - the paper's own trick: feed the source reversed, compare against as-is
 
 # Mixture of experts 
-- 25 moe: several feed-forward experts + softmax router (every expert used)
-- 26 topk moe: route each token to top-k experts + load-balancing loss
-- 27 shared moe: always-on shared experts + routed experts
-- 28 upcycling: start an moe from a trained dense gpt's feed-forward weights
-- 29 multi-token prediction: extra heads predicting t+2, t+3 (works on dense or moe)
+- 27 moe: several feed-forward experts + softmax router (every expert used)
+- 28 topk moe: route each token to top-k experts + load-balancing loss
+- 29 shared moe: always-on shared experts + routed experts
+- 30 upcycling: start an moe from a trained dense gpt's feed-forward weights
+- 31 multi-token prediction: extra heads predicting t+2, t+3 (works on dense or moe)
 
 # Embeddings and decisions 
-- 21 word2vec: skip-gram with negative sampling on shakespeare words
+- 22 word2vec: skip-gram with negative sampling on shakespeare words
   - nearest neighbours, analogies (king - man + woman)
-- 22 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
-- 23 rag: retrieve chunks with 22's embeddings, put them in the gpt's prompt
+- 23 embedding model: pool tokens into one vector, contrastive loss on pairs, matryoshka dims (embeddinggemma style)
+- 24 rag (original, lewis et al. 2020): dpr retriever (two bert encoders, question and passage) + bart generator (encoder-decoder), trained together, marginalise over the top-k passages
   - toy facts made up at random ("the color of zorb is teal"), so the answer can only come from retrieval
+  - test on facts it never saw in training, exact-match answer accuracy with vs without retrieval
+- 25 rag (in-context): retrieve chunks with 23's embeddings, put them in the gpt's prompt
+  - same toy facts as 24
   - train the gpt to answer from context, test on facts it never saw in training
   - bm25 baseline vs dense retriever: recall@k, then exact-match answer accuracy with vs without retrieval
-- 24 decision model: system 1, following the jeva paper (arxiv 2610.18773)
+- 26 decision model: system 1, following the jeva paper (arxiv 2610.18773)
   - encode the request and each option separately (options never see each other -> no order bias)
   - one decision block: request attends over the options (cross-attention from 16), score = dot(request, option), softmax picks one
   - coverage gate: "none of these options fits" probability
@@ -32,15 +30,15 @@
   - calibration: check that 0.9 confidence is right 90% of the time
 
 # Generative models (images, independent of the above)
-- 30 vae: encoder -> latent -> decoder, reparameterisation, kl loss
-- 31 gan: generator vs discriminator
+- 32 vae: encoder -> latent -> decoder, reparameterisation, kl loss
+- 33 gan: generator vs discriminator
 
 # Reinforcement learning
-- 32 rl: policy gradient (reinforce) on a small toy environment
-- 33 sft: fine-tune gpt on prompt -> answer pairs
-- 34 rl gpt: policy gradient on gpt with a checkable reward (grpo style)
-- 35 thinking gpt: reward correct final answers, let it learn to reason first
-- 36 rl moe: rl on the moe model, routing stability
+- 34 rl: policy gradient (reinforce) on a small toy environment
+- 35 sft: fine-tune gpt on prompt -> answer pairs
+- 36 rl gpt: policy gradient on gpt with a checkable reward (grpo style)
+- 37 thinking gpt: reward correct final answers, let it learn to reason first
+- 38 rl moe: rl on the moe model, routing stability
 
 # Optionals
 - gpt: one Linear(E, 3E) for q/k/v instead of a list of heads, weight tying, lr warmup + cosine decay
