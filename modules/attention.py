@@ -29,9 +29,10 @@ class Attention(nn.Module):
         )
         self.register_buffer("mask", tensor=tril, persistent=False)
 
-    def forward(self, x, memory=None):
+    def forward(self, x, memory=None, padding_mask=None):
         # Self-attention, x attends to itself, when memory is not given
         # Cross-attention, queries from x, keys/values from memory (encoder output), when memory is given
+        # Padding mask is True where the key position is [PAD]
 
         # x: (B, T, E), memory: (B, S, E), S = T for self-attention
         if memory is None:
@@ -52,6 +53,12 @@ class Attention(nn.Module):
         scores = query @ key.transpose(dim0=-2, dim1=-1) * self.head_size**-0.5
         if self.causal:
             scores = scores.masked_fill(~self.mask[:T, :T], value=float("-inf"))
+
+        # padding_mask: (B, S)
+        if padding_mask is not None:
+            # (B, 1, S)
+            padding_mask = padding_mask.reshape(padding_mask.size(0), 1, -1)
+            scores = scores.masked_fill(padding_mask, value=float("-inf"))
 
         # (B, T, S)
         weights = torch.softmax(scores, dim=-1)
@@ -82,12 +89,12 @@ class MultiHeadAttention(nn.Module):
         )
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self, x, memory=None):
+    def forward(self, x, memory=None, padding_mask=None):
         # x: (B, T, E), memory: (B, S, E)
         head_outputs = []
         for head in self.heads:
             # (B, T, K)
-            head_output = head(x, memory)
+            head_output = head(x, memory, padding_mask)
             head_outputs.append(head_output)
 
         # head_count * (B, T, K) -> (B, T, E), since K = E // head_count
