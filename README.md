@@ -11,12 +11,11 @@ The simplest neural network: a single linear layer with a step activation.
 It looks at five numbers and says whether they are increasing. There's no
 training yet, just a forward pass, to show what weights and a bias do.
 
-### Multi-Layer Perceptron
+### Multi-Layer Perceptron (MLP)
 [`02-multi-layer-perceptron.ipynb`](02-multi-layer-perceptron.ipynb)
 
-A multi-layer perceptron (MLP): two linear layers with a ReLU activation in
-between. This hidden layer is what lets a network learn more than straight-line
-decision boundaries.
+Two linear layers with a ReLU activation in between. This hidden layer is what
+lets a network learn more than straight-line decision boundaries.
 
 ### Backpropagation
 [`03-back-propagation.ipynb`](03-back-propagation.ipynb)
@@ -41,32 +40,32 @@ layer over one-hot encoded characters, trained with cross-entropy loss. It
 ends up at about the same loss as counting (2.49 vs 2.48 on validation), which
 shows that the two approaches learn the same thing.
 
-### N-gram Multi-Layer Perceptron
+### N-gram Multi-Layer Perceptron (MLP)
 [`06-ngram-multi-layer-perceptron.ipynb`](06-ngram-multi-layer-perceptron.ipynb)
 
 An n-gram language model that predicts the next character from the previous
 eight. It introduces character embeddings and mini-batch training, with an MLP
 over the concatenated embeddings.
 
-### Recurrent Neural Network
+### Recurrent Neural Network (RNN)
 [`07-recurrent-neural-network.ipynb`](07-recurrent-neural-network.ipynb)
 
-A recurrent neural network (RNN) written from scratch. A hidden state carries
+A recurrent neural network written from scratch. A hidden state carries
 context from one character to the next, so the model isn't limited to a fixed
 window. This is the first notebook with a reusable training loop and text
 generation.
 
-### Long Short-Term Memory
+### Long Short-Term Memory (LSTM)
 [`08-long-short-term-memory.ipynb`](08-long-short-term-memory.ipynb)
 
-A long short-term memory (LSTM) network written from scratch. Input, forget and
+A long short-term memory network written from scratch. Input, forget and
 output gates control a separate cell state, which helps the model remember
 things for longer than a plain RNN.
 
-### Gated Recurrent Unit
+### Gated Recurrent Unit (GRU)
 [`09-gated-recurrent-unit.ipynb`](09-gated-recurrent-unit.ipynb)
 
-A gated recurrent unit (GRU) written from scratch: a lighter alternative to the
+A gated recurrent unit written from scratch: a lighter alternative to the
 LSTM with just a reset gate and an update gate, and no separate cell state.
 
 ### Bag of Words
@@ -91,17 +90,17 @@ A decoder-only transformer, the architecture behind GPT. It stacks blocks of
 multi-head attention and a feed-forward network, with residual connections and
 layer normalization.
 
-### Byte Pair Encoding
+### Byte Pair Encoding (BPE)
 [`13-byte-pair-encoding.ipynb`](13-byte-pair-encoding.ipynb)
 
-A byte pair encoding (BPE) tokenizer written from scratch. It starts from raw
+A byte pair encoding tokenizer written from scratch. It starts from raw
 UTF-8 bytes, repeatedly merges the most frequent pair (256 merges here), and
 checks that encoding and then decoding gives back the original text.
 
-### Generative Pretrained Transformer
+### Generative Pretrained Transformer (GPT)
 [`14-generative-pretrained-transformer.ipynb`](14-generative-pretrained-transformer.ipynb)
 
-A small generative pretrained transformer (GPT). It combines the transformer
+A small GPT. It combines the transformer
 decoder with the BPE tokenizer, so the model predicts subword tokens instead of
 single characters. It adds dropout, and generates text with temperature and
 top-k sampling.
@@ -126,7 +125,7 @@ checkable answer: reversing a string of random letters. It trains with teacher
 forcing, decodes greedily from a begin-of-sequence token, and reports
 exact-match accuracy.
 
-### Regex Byte Pair Encoding
+### Regex Byte Pair Encoding (Regex BPE)
 [`17-regex-byte-pair-encoding.ipynb`](17-regex-byte-pair-encoding.ipynb)
 
 BPE as GPT-2 and GPT-4 tokenizers do it. A regex first splits the text into
@@ -152,7 +151,7 @@ most likely split of each word with the Viterbi algorithm, and shrinks the
 vocabulary with expectation-maximization (EM), dropping the tokens whose
 removal hurts the likelihood least.
 
-### Bidirectional Encoder Representations from Transformers
+### Bidirectional Encoder Representations from Transformers (BERT)
 [`20-bidirectional-encoder-representations-from-transformers.ipynb`](20-bidirectional-encoder-representations-from-transformers.ipynb)
 
 BERT as in the paper. It uses the WordPiece tokenizer, `[CLS]` and `[SEP]`
@@ -161,6 +160,19 @@ It is pretrained on two tasks at once: masked-token prediction and next
 sentence prediction. It uses learning-rate warmup with linear decay. It is then
 fine-tuned on a CoLA-style acceptability task, telling a real sentence from the
 same words shuffled, with a new classifier on the `[CLS]` output.
+
+### Large Language Model Meta AI (LLaMA)
+[`21-large-language-model-meta-ai.ipynb`](21-large-language-model-meta-ai.ipynb)
+
+A small LLaMA, the decoder-only transformer with the changes Meta's models
+made to GPT. It normalizes with RMSNorm before each sub-layer, encodes
+positions with rotary position embeddings (RoPE) on the queries and keys
+instead of learned position embeddings, uses grouped-query attention (GQA)
+where several query heads share one key/value head, and replaces the ReLU
+feed-forward network with SwiGLU. It trains with AdamW, learning-rate warmup
+with cosine decay, and gradient clipping. It generates with a key/value (KV)
+cache and checks that the cache produces the same tokens as running without
+it.
 
 ### Coming next
 See [`TODO`](TODO).
@@ -193,9 +205,10 @@ notebook reuses stays in its notebook only.
 
 ## Checkpoints
 
-Notebooks 14, 15 and 20 save the model with the best validation loss to
-`checkpoints/<notebook>.pth`, along with the tokenizer vocabulary and the model
-config, and load it back before predicting (20 loads it before fine-tuning).
+Notebooks 14, 15, 20 and 21 save the model with the best validation loss to
+`checkpoints/<notebook>.pth` and load it back before predicting (20 loads it
+before fine-tuning). 14, 15 and 20 also save the tokenizer vocabulary and the
+model config.
 The folder is git-ignored, so run the training cell once before the cells
 after it.
 
