@@ -174,6 +174,20 @@ with cosine decay, and gradient clipping. It generates with a key/value (KV)
 cache and checks that the cache produces the same tokens as running without
 it.
 
+### DeepSeek and GShard Mixture of Experts (MoE)
+[`22-deepseek-gshard-mixture-of-experts.ipynb`](22-deepseek-gshard-mixture-of-experts.ipynb)
+
+A mixture of experts on top of the LLaMA block: the feed-forward network is
+replaced by several SwiGLU experts and a router that sends each token to only
+a few of them, so the model holds many more parameters than each token uses.
+It builds two versions with about the same total and active parameter counts.
+GShard has a few full-size experts, sends each token to the top 2, and
+renormalizes their gates to sum to 1. DeepSeekMoE splits every expert into
+smaller fine-grained experts, so each token is routed to more of them, and
+isolates a shared expert that every token always goes through. Both add a
+load-balancing loss so the router doesn't send most tokens to the same
+experts. It ends by looking at which tokens each DeepSeekMoE expert takes.
+
 ### Coming next
 See [`TODO`](TODO).
 
@@ -199,23 +213,26 @@ from modules import attention
 attention.MultiHeadAttention(...)
 ```
 
-The module copy can grow past the notebook version (e.g. `Attention` in
-`modules/attention.py` adds `causal` and `dropout`). Code that no later
-notebook reuses stays in its notebook only.
+The notebook cell that a module copies starts with a comment like
+`# available for reuse in modules.attention`. The module copy can grow past
+the notebook version (e.g. `Attention` in `modules/attention.py` adds `causal`
+and `dropout`). Code that no later notebook reuses stays in its notebook only.
 
 ## Checkpoints
 
-Notebooks 14, 15, 20 and 21 save the model with the best validation loss to
-`checkpoints/<notebook>.pth` and load it back before predicting (20 loads it
-before fine-tuning). 14, 15 and 20 also save the tokenizer vocabulary and the
-model config.
-The folder is git-ignored, so run the training cell once before the cells
-after it.
+Notebooks 14, 15, 20, 21 and 22 save the model with the best validation loss
+to `checkpoints/`, in a file named after the notebook, and load it back before
+using it: to predict, to fine-tune in 20, and to look at expert routing in 22.
+14, 15 and 20 also save the tokenizer vocabulary and the model config. The
+folder is git-ignored, so run the training cell once before the cells after
+it.
 
 ## Devices
 
 Notebooks that train on an accelerator pick one with `devices.get_device()`
-from `modules/`: CUDA if available, then Apple's MPS, then the CPU.
+from `modules/`: CUDA if available, then Apple's MPS, then the CPU. Notebook
+22 runs on the CPU on purpose, because its many small expert matrix
+multiplications are slower on MPS.
 
 ## Formatting
 
