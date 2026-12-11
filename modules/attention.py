@@ -10,7 +10,7 @@ class Attention(nn.Module):
 
         self.head_size = head_size
 
-        # See only previous positions when true, otherwise see all positions
+        # see only previous positions when true, otherwise see all positions
         self.causal = causal
 
         self.query = nn.Linear(
@@ -32,9 +32,9 @@ class Attention(nn.Module):
         self.register_buffer("mask", tensor=tril, persistent=False)
 
     def forward(self, x, memory=None, padding_mask=None):
-        # Self-attention, x attends to itself, when memory is not given
-        # Cross-attention, queries from x, keys/values from memory (encoder output), when memory is given
-        # Padding mask is True where the key position is [PAD]
+        # self-attention, x attends to itself, when memory is not given
+        # cross-attention, queries from x, keys/values from memory (encoder output), when memory is given
+        # padding mask is True where the key position is [PAD]
 
         # x: (B, T, E), memory: (B, S, E), S = T for self-attention
         if memory is None:
@@ -153,9 +153,9 @@ class GroupedQueryAttention(nn.Module):
         sin = sin[start_position : start_position + sequence_length, :]
 
         # (B, H, T, K)
-        query = embeddings.RotaryPositionEmbedding.apply(query, cos=cos, sin=sin)
+        query = embeddings.apply_rope(query, cos=cos, sin=sin)
         # (B, G, T, K)
-        key = embeddings.RotaryPositionEmbedding.apply(key, cos=cos, sin=sin)
+        key = embeddings.apply_rope(key, cos=cos, sin=sin)
 
         if cache is not None:
             if "key" in cache:

@@ -146,7 +146,7 @@ def train_mixture_of_experts(
             input=logits.flatten(end_dim=1), target=y_batch.flatten()
         )
         balance_loss = model.balance_loss()
-        #  contribute balance loss by a factor of balance weight to the total loss
+        # contribute balance loss by a factor of balance weight to the total loss
         train_loss = cross_entropy + balance_weight * balance_loss
 
         if step % eval_interval == 0 or step == steps - 1:
@@ -164,7 +164,10 @@ def train_mixture_of_experts(
                 )
             model.train()
             print(
-                f"step: {step}, cross_entropy: {cross_entropy.item():.3f}, balance: {balance_loss.item():.3f}, val_loss: {val_loss.item():.3f}, layer 0 max/min share: {share.max().item():.3f}/{share.min().item():.3f}"
+                f"step: {step}, cross_entropy: {cross_entropy.item():.3f}, "
+                f"balance: {balance_loss.item():.3f}, "
+                f"val_loss: {val_loss.item():.3f}, "
+                f"layer 0 max/min share: {share.max().item():.3f}/{share.min().item():.3f}"
             )
             if val_loss.item() < best_val_loss:
                 best_val_loss = val_loss.item()

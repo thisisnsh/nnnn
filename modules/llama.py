@@ -72,7 +72,7 @@ class Llama(nn.Module):
         self.output = nn.Linear(embedding_size, vocab_size, bias=False)
 
         # (T, K/2) each
-        cos, sin = embeddings.RotaryPositionEmbedding.angles(
+        cos, sin = embeddings.rope_angles(
             max_sequence_length=max_sequence_length,
             head_size=embedding_size // head_count,
             base=rope_base,

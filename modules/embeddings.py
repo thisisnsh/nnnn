@@ -23,22 +23,20 @@ class TokenAndPositionEmbedding(nn.Module):
         return self.token_embedding(x) + self.position_embedding(positions)
 
 
-class RotaryPositionEmbedding:
-    @staticmethod
-    def angles(max_sequence_length, head_size, base):
-        inverse_frequencies = base ** (-torch.arange(0, head_size, 2) / head_size)
-        positions = torch.arange(max_sequence_length).float()
-        # (T, 1) * (1, K/2) -> (T, K/2)
-        angles = positions.unsqueeze(1) * inverse_frequencies.unsqueeze(0)
-        # (T, K/2)
-        return angles.cos(), angles.sin()
+def rope_angles(max_sequence_length, head_size, base):
+    inverse_frequencies = base ** (-torch.arange(0, head_size, 2) / head_size)
+    positions = torch.arange(max_sequence_length).float()
+    # (T, 1) * (1, K/2) -> (T, K/2)
+    angles = positions.unsqueeze(1) * inverse_frequencies.unsqueeze(0)
+    # (T, K/2)
+    return angles.cos(), angles.sin()
 
-    @staticmethod
-    def apply(x, cos, sin):
-        # x is (B, heads, T, K)
-        even, odd = x[..., 0::2], x[..., 1::2]
-        # (B, heads, T, K/2) * (T, K/2) -> (B, heads, T, K/2)
-        rotated_even = even * cos - odd * sin
-        rotated_odd = even * sin + odd * cos
-        # (B, heads, T, K/2, 2) -> (B, heads, T, K)
-        return torch.stack([rotated_even, rotated_odd], dim=-1).flatten(start_dim=-2)
+
+def apply_rope(x, cos, sin):
+    # x is (B, heads, T, K)
+    even, odd = x[..., 0::2], x[..., 1::2]
+    # (B, heads, T, K/2) * (T, K/2) -> (B, heads, T, K/2)
+    rotated_even = even * cos - odd * sin
+    rotated_odd = even * sin + odd * cos
+    # (B, heads, T, K/2, 2) -> (B, heads, T, K)
+    return torch.stack([rotated_even, rotated_odd], dim=-1).flatten(start_dim=-2)

@@ -2,7 +2,8 @@ import torch
 
 
 def make_optimizer(model, learning_rate, betas, weight_decay):
-    # matrices get weight decay, RMSNorm vectors don't
+    # matrices (linear weights, embeddings) get weight decay
+    # vectors (biases, norm weights) don't
     decay_params = [param for param in model.parameters() if param.dim() >= 2]
     no_decay_params = [param for param in model.parameters() if param.dim() < 2]
     return torch.optim.AdamW(

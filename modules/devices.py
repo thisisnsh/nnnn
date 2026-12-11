@@ -7,4 +7,3 @@ def get_device():
     if torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
-    # device = torch.accelerator.current_accelerator(check_available=True) or torch.device("cpu")
