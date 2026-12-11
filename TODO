@@ -1,44 +1,42 @@
 # Modern LLMs
-- 21 llama (touvron et al. 2023): the modern dense gpt
-  - pre-normalisation with rmsnorm (no mean subtraction, no bias)
-  - swiglu feed-forward, hidden size 2/3 * 4E so the parameter count matches
-  - rope: rotate each query/key pair of dims by an angle set by the position, no position embedding table
-  - no biases anywhere, adamw (beta2 0.95), warmup + cosine decay, weight decay 0.1, clip gradient norm at 1
-  - from llama 2: grouped-query attention, several query heads share one key/value head
-  - kv cache for generation: keep past keys/values, feed only the new token, check it matches generating without the cache
-  - measure kv cache size per token for full multi-head vs grouped-query (sets up mla in 23)
-- 22 deepseekmoe (dai et al. 2024): sparse experts in place of the feed-forward, on 21's llama blocks
-  - router: softmax over experts per token, keep the top-k, output = gate-weighted sum of those experts
-  - fine-grained experts: split each expert into m smaller ones and route to m*k of them (same compute, more combinations)
-  - shared experts: a few always-on experts every token goes through, for common knowledge
-  - expert-level balance loss so the router doesn't collapse onto a few experts
-  - the paper's own comparison: a conventional top-2 moe (gshard style) with the same active parameters
-  - look at which experts which tokens go to
 - 23 deepseek-v3 (deepseek-ai 2024): the full modern model
   - multi-head latent attention (from v2): compress keys/values into one small latent per token, up-project when needed, cache only the latent
-  - decoupled rope: a small extra key part carries the rotation, shared across heads (rope can't pass through the compression)
+  - queries get a low-rank compression too (saves activation memory in training, not cache)
+  - rmsnorm on the compressed latents
+  - decoupled rope: a small extra key part carries the rotation, shared across heads, plus a matching rope part per query head (rope can't pass through the compression)
+  - at inference, absorb the key/value up-projections into the query and output projections, check the output matches
   - compare kv cache size per token with 21's multi-head and grouped-query
   - moe changes: sigmoid router scores, normalised over the chosen top-k
+  - the first few layers keep a dense feed-forward, the rest are moe (shared + routed experts)
   - auxiliary-loss-free balancing: a per-expert bias added only when choosing the top-k, nudged down if the expert is overloaded, up if underloaded
+  - complementary sequence-wise balance loss: a tiny extra loss (very small weight) so no single sequence piles onto a few experts
+  - no token dropping, in training or inference
   - multi-token prediction: d small modules in a chain, each one combines the previous hidden state with the next token's embedding and predicts one more token ahead, shared embedding and output head
-  - skip the infrastructure: fp8 training, dualpipe, node-limited routing, yarn context extension
+  - mtp loss: average over the d modules, times a weight lambda, added to the main loss
+  - at inference: drop the mtp modules, or use them for speculative decoding and measure how often the extra token is accepted
 
 # Sequence to sequence
 - 24 seq2seq (sutskever et al. 2014): lstm encoder reads the source, its final (h, c) is the only thing the lstm decoder gets
   - toy translation: a made-up language, word-for-word dictionary + a few local reorderings, so the alignment is mostly monotonic like english -> french
   - variable lengths, eos ends the output, minibatches of one length
-  - as in the paper: stacked lstms, uniform init in [-0.08, 0.08], plain sgd, clip gradient norm at 5
+  - as in the paper: stacked lstms, uniform init in [-0.08, 0.08], plain sgd (lr 0.7, halved on a schedule after a few epochs), clip gradient norm at 5
   - teacher forcing in training, left-to-right beam search at the end (greedy = beam 1), exact match by length
   - the paper's own trick: feed the source reversed, compare against as-is
+  - pca of the encoder's final state for related sentences: same meaning lands close, swapped word order lands apart (paper fig 2)
 - 25 attention seq2seq (bahdanau et al. 2014): the decoder looks at every encoder state instead of one final vector
   - bidirectional gru encoder, annotation h_j = [forward; backward]
   - additive attention: score = v . tanh(W s_{i-1} + U h_j), softmax over j, context = weighted sum of h_j
-  - gru decoder takes the previous word, its state and the context
-  - the paper's own comparison: also train the no-attention encoder-decoder, accuracy by sentence length (the fixed vector breaks on long inputs)
+  - gru decoder takes the previous word, its state and the context, starts from tanh(W . backward state of the first word)
+  - deep output: one maxout hidden layer over (decoder state, previous word, context), then softmax
+  - adadelta, beam search at test
+  - the paper's own comparison: with and without attention, each trained on sentences up to 30 and up to 50 words (rnnencdec-30/50 vs rnnsearch-30/50), accuracy by sentence length
   - plot the attention weights as an alignment matrix
 - 26 bart (lewis et al. 2019): pretrain a transformer encoder-decoder as a denoising autoencoder
-  - noise: text infilling (spans of poisson(3) length replaced by one mask token, including empty spans) + sentence permutation
+  - standard transformer encoder-decoder with gelu, init N(0, 0.02)
+  - noise: text infilling (spans of poisson(3) length replaced by one mask token, including empty spans, ~30% of tokens) + sentence permutation (every sentence shuffled)
   - bidirectional encoder over the corrupted text, causal decoder rebuilds the original, cross-entropy on the whole output
+  - the paper's own comparison: each noise on its own (token masking, token deletion, text infilling, sentence permutation, document rotation)
+  - fine-tuning the paper's way: classification from the decoder's final token (same text into encoder and decoder), generation with beam search
   - check: corrupt held-out shakespeare, see what it reconstructs
   - this is the generator rag (28) starts from
 
@@ -48,33 +46,47 @@
   - bm25 first: term frequency, inverse document frequency, length normalisation (baseline + hard negatives)
   - two bert encoders initialised from 20, question and passage, [CLS] vector, score = dot product
   - loss: softmax over the right passage, the other passages in the batch (in-batch negatives) and one bm25 hard negative
-  - top-k by dot product over the whole index, recall@k against bm25
+  - index: every passage vector computed once, top-k by dot product over all of them (the paper uses faiss, brute force is fine here)
+  - recall@k against bm25, and the hybrid: bm25 score + dpr score combined
+  - the paper's own comparisons: random vs bm25 vs in-batch negatives, recall as the batch size grows
 - 28 rag (lewis et al. 2020): dpr retriever + bart generator, trained end to end
   - passage encoder and index frozen, question encoder and bart fine-tuned
+  - bart's input: the retrieved passage + the question, concatenated
+  - loss: negative marginal log-likelihood, no label for which passage is the right one
   - rag-sequence: one passage for the whole answer, marginalise over the top-k at the end
   - rag-token: a different passage can win for each answer token, marginalise per token
+  - decoding: rag-token with ordinary beam search, rag-sequence with beam search per passage then rescoring ("thorough" vs "fast")
   - test on facts never seen in training: exact match with vs without retrieval, and after swapping a fact in the index (no retraining)
+  - the paper's ablations: frozen vs fine-tuned question encoder, bm25 instead of dpr, different k
 - 29 in-context ralm (ram et al. 2023): retrieval for a frozen decoder lm, no training of the lm
-  - prepend the retrieved passage to the gpt's context, the lm itself is unchanged
+  - prepend the retrieved passage right before the gpt's context, truncated to fit, the lm itself is unchanged
   - retriever: bm25 on the last l tokens of the context (the query length)
   - re-retrieve every s tokens while generating (the retrieval stride)
   - the paper's knobs: perplexity with vs without retrieval, sweep s and l
+  - the paper's comparison: bm25 vs a dense retriever (27's dpr)
+  - reranking: retrieve top-k, keep the passage under which the lm best predicts the most recent tokens (zero-shot), then the paper's trained reranker
 
 # Embedding models
 - 30 word2vec (mikolov et al. 2013): skip-gram, each word predicts the words around it
+  - cbow, the paper's other model: the average of the surrounding words predicts the middle word
+  - window size sampled per word, so nearer words count more
   - negative sampling: logistic loss on the real context word vs k noise words drawn from unigram^0.75
+  - the paper's comparison: hierarchical softmax (huffman tree over the vocab) vs negative sampling
   - subsampling of frequent words (drop w with probability 1 - sqrt(t / f(w)))
+  - phrases: join frequent pairs into one token, score = (count(ab) - delta) / (count(a) * count(b))
   - nearest neighbours by cosine, analogies (king - man + woman)
 - 31 embeddinggemma (google 2025): one vector per text for search, clustering, similarity
   - backbone: an encoder taken from a pretrained encoder-decoder (the paper uses t5gemma; 26's bart encoder is the same idea)
+  - task prefixes on the input, e.g. "task: search result | query: ..." and "title: none | text: ..."
   - mean pooling over tokens, then two linear projections to the embedding
   - nce loss: query vs its document, in-batch negatives + a mined hard negative
   - spread-out regulariser: push unrelated embeddings to be near-orthogonal
   - matryoshka: the same loss on the first 768/512/256/128 dims, so you can truncate the vector
-  - skip what needs a big teacher or many runs: distillation from gemini embedding, model souping
 
 # Decision models
 - 32 jeva (li & wang 2026, arxiv 2610.18773): a system one model, picks among options in one forward pass
+  - re-read the paper before building: only its first half was checked when this was written
+  - toy data like the paper's curriculum: pick an intent among k options, yes/no verification, scores, and requests where no option fits
   - shared decoder backbone (a small pretrained gpt), lora adapters, last-token pooling + bias-free projections
   - request and each option encoded separately, options see only the decision type and their own text
     - no order bias (permutation invariant), any number of options, option vectors can be cached
@@ -84,53 +96,97 @@
   - typed outputs: choice (q), yes/no (probability of the yes option), score (sum of q_i * value_i)
   - loss: joint cross-entropy over "none" + the options
   - checks: shuffle the options (flip rate should be 0), null auroc, brier, reliability (0.9 confidence right 90% of the time)
+  - cache: encode the options once and reuse them across requests, time it against re-encoding; more options at test than in training
 
 # Image models (mnist)
 - 33 lenet-5 (lecun et al. 1998): convolutional network for digits
-  - conv 5x5 -> subsample -> conv 5x5 -> subsample -> fully connected 120 -> 84 -> 10, tanh
+  - pad mnist's 28x28 to 32x32
+  - conv 5x5 -> subsample -> conv 5x5 -> subsample -> fully connected 120 -> 84 -> 10
+  - scaled tanh: 1.7159 * tanh(2a / 3)
+  - subsampling is trainable: sum of each 2x2, times a learned coefficient, plus a bias, then the squashing function
+  - c3's connection table: each of the 16 maps sees only a subset of the 6 maps below
+  - output: rbf units, distance to a fixed 7x12 bitmap per digit, instead of a softmax
+  - the paper trains with a second-order method (stochastic diagonal levenberg-marquardt), and also on a distorted training set (random affine distortions)
   - why convolutions: shared weights, local receptive fields, translation tolerance
   - test error, look at the learned filters and feature maps
 - 34 vit (dosovitskiy et al. 2020): a transformer encoder on image patches
-  - split the image into patches, flatten, linear projection, prepend [CLS], learned position embeddings
-  - pre-norm encoder blocks, classify from [CLS] with an mlp head
-  - look at the learned position embeddings and attention maps
+  - split the image into patches (4x4 or 7x7 here, 16x16 on 224x224 in the paper), flatten, linear projection, prepend [CLS], learned position embeddings
+  - pre-norm encoder blocks with gelu, classify from [CLS]: mlp head with one hidden layer when pretraining, a single linear layer when fine-tuning
+  - the paper's main finding: train on growing subsets of the data, a transformer needs more data than built-in convolution biases do
+  - fine-tune at a higher resolution: same patch size, more patches, interpolate the position embeddings in 2d
+  - look at the learned position embeddings, attention maps, and mean attention distance per head and layer (paper fig 7)
 - 35 vae (kingma & welling 2013): encoder -> latent -> decoder
   - mlp encoder outputs mean and log-variance, reparameterisation z = mu + sigma * eps
+  - one hidden tanh layer in encoder and decoder, adagrad, one sample of z per image
   - bernoulli decoder, loss = reconstruction + kl to a standard normal (the elbo)
+  - the paper's sweep: latent sizes from 3 to 200, more dims don't overfit thanks to the kl
   - 2d latent: plot the learned manifold of digits, interpolate
 - 36 gan (goodfellow et al. 2014): generator vs discriminator, minimax
-  - mlp generator from noise, mlp discriminator with dropout
+  - 1d toy first: watch d settle at 1/2 as the generator matches the data (paper fig 1)
+  - mlp generator (relu, sigmoid output), noise only at the input
+  - mlp discriminator with maxout units and dropout
   - k discriminator steps per generator step
   - generator maximises log d(g(z)) (the paper's fix for vanishing gradients early on)
-  - samples over training, watch for mode collapse
+  - samples over training, each next to its nearest training image (paper fig 2: not memorised), watch for mode collapse
+  - parzen window log-likelihood, the paper's metric
 - 37 ddpm (ho et al. 2020): denoising diffusion
+  - pixels scaled to [-1, 1]
   - forward process: add gaussian noise over 1000 steps, linear beta schedule 1e-4 -> 0.02, closed-form x_t from x_0
-  - small u-net with sinusoidal time embeddings predicts the noise
+  - small u-net predicts the noise: sinusoidal time embeddings, group norm, self-attention at the lowest resolution, dropout
   - simple loss: mse between true and predicted noise at a random t
-  - sampling: start from pure noise, denoise step by step (algorithm 2)
+  - sampling: start from pure noise, denoise step by step with variance beta_t (algorithm 2), using an ema of the weights
+  - show the predicted x_0 along the reverse chain (paper fig 6)
+  - the paper's ablation: predict the noise vs predict the mean, simple loss vs the full weighted bound
 
 # Reinforcement learning
 - 38 reinforce (williams 1992): policy gradient on a small toy environment written by hand
   - sample episodes, return-to-go, grad log pi(a|s) * return
   - baseline subtraction to cut variance (from the paper)
-- 39 sft (ouyang et al. 2022, step 1 of instructgpt): fine-tune a pretrained gpt on prompt -> answer pairs
-  - loss on the answer tokens only
-  - checkable toy task (arithmetic), exact match before and after
-- 40 dpo (rafailov et al. 2023): learn from preferences, no reward model, no rl loop
-  - pairs (prompt, chosen, rejected), frozen reference = the sft model
-  - loss = -log sigmoid(beta * (chosen log-ratio - rejected log-ratio))
+  - gaussian policy for continuous actions, learning the mean and the std (also in the paper)
+- 39 ppo (schulman et al. 2017): policy gradient that takes several safe steps per batch of samples
+  - same kind of hand-written toy environment as 38, with continuous actions (gaussian policy, state-independent log std) as in the paper
+  - separate policy and value networks (small tanh mlps)
+  - advantages with gae (gamma 0.99, lambda 0.95) over fixed-length segments from a few parallel actors
+  - clipped surrogate: min(ratio * advantage, clip(ratio, 1 - eps, 1 + eps) * advantage), eps 0.2
+  - loss = clipped surrogate - c1 * value loss + c2 * entropy bonus, several epochs of minibatch adam per batch
+  - the paper's own comparison: no clipping vs clipping (eps 0.1 / 0.2 / 0.3) vs fixed kl penalty vs adaptive kl penalty (beta halved or doubled around a target kl)
+- 40 instructgpt (ouyang et al. 2022): sft, then a reward model, then ppo against it
+  - checkable toy task (arithmetic), on a pretrained gpt
+  - step 1 sft: prompt and answer joined by a fixed template, the answer ends with eos, loss on the answer tokens only
+    - several epochs, pick the checkpoint by answer accuracy, not validation loss (the paper picks by reward-model score)
+  - step 2 reward model: k answers per prompt ranked (the paper: 4 to 9), rankings from a known rule so the true reward can be measured
+    - the sft model with the output head swapped for one scalar, initialised from sft
+    - loss: -log sigmoid(r(prompt, better) - r(prompt, worse)), all k-choose-2 pairs of a prompt in the same batch (one forward per answer)
+    - normalise the reward so the sft answers average 0, check accuracy on held-out pairs
+  - step 3 ppo from 39: policy initialised from sft, value network initialised from the reward model
+    - reward = reward model's score at the end of the answer - beta * per-token kl to the sft model
+    - ppo-ptx: mix the pretraining language-model loss into the update so the model doesn't forget (the alignment tax)
+  - the paper's comparison: sft vs ppo vs ppo-ptx, reward going up, kl from sft, and reward hacking (reward model score vs the true rule)
+- 41 dpo (rafailov et al. 2023): learn from preferences, no reward model, no rl loop
+  - pairs (prompt, chosen, rejected), frozen reference = 40's sft model
+  - preferences labelled by a known reward (a checkable rule), so the true reward can be measured
+  - loss = -log sigmoid(beta * (chosen log-ratio - rejected log-ratio)), beta 0.1 as in the paper
   - watch the implicit reward margin and the kl from the reference
-- 41 grpo (shao et al. 2024, deepseekmath): rl on the gpt with a checkable reward
+  - the paper's plot: true reward vs kl from the reference, for several beta, against 40's ppo (the paper's comparison)
+- 42 grpo (shao et al. 2024, deepseekmath): rl on the gpt with a checkable reward
   - sample a group of answers per prompt, advantage = (reward - group mean) / group std, no value network
-  - ppo-style clipped ratio, kl penalty to the reference model
-- 42 r1-zero (deepseek-ai 2025): reasoning from rl alone, no sft first
+  - 39's ppo without the value network: clipped ratio against the policy that sampled (several gradient steps per batch of samples)
+  - kl to the reference in the loss, not the reward: ratio - log ratio - 1 with ratio = pi_ref / pi (unbiased, never negative)
+  - loss averaged over each answer's tokens, then over the group
+  - the paper's two variants: outcome supervision (one reward at the end) vs process supervision (a reward per step)
+- 43 r1-zero (deepseek-ai 2025): reasoning from rl alone, no sft first
+  - base model: a small gpt pretrained on text that already has some worked arithmetic, so rl has something to reinforce
   - template: <think> ... </think> <answer> ... </answer>
   - rule-based rewards: correct answer + correct format, no neural reward model
-  - grpo from 41, watch accuracy and response length grow over training
-- 43 gspo (zheng et al. 2025, qwen): rl on the moe from 23
+  - grpo from 42, watch accuracy and response length grow over training
+  - majority vote over several samples per question (the paper's cons@64)
+- 44 gspo (zheng et al. 2025, qwen): rl on the moe from 23
   - why token-level ratios are unstable for moe: the routed experts change between the old and new policy
+  - count how many experts change between old and new policy for the same tokens
   - sequence-level importance ratio (length-normalised) and sequence-level clipping
-  - the paper's own comparison: grpo with and without routing replay vs gspo
+  - gspo-token: the same sequence-level ratio, with per-token advantages
+  - the paper's own comparison: grpo with and without routing replay (reuse the old policy's expert choices) vs gspo
+  - fraction of clipped tokens: gspo clips far more yet learns better
 
 # Misc
 - gpt: one Linear(E, 3E) for q/k/v instead of a list of heads, weight tying, lr warmup + cosine decay
@@ -142,3 +198,16 @@
   - toy version: outer loop proposes weight edits to a small gpt on a checkable task, paired test on held-out problems, keep or revert
 - matmul improvements 
 - sparse upcycling (komatsuzaki et al. 2022): copy a trained dense gpt's feed-forward into every expert, new router, keep training
+- deepseek-v3 node-limited routing: group the experts into pretend nodes, each token picks the top few nodes by the sum of their best expert scores, then its top-k experts only inside those nodes
+- deepseek-v3 fp8 training (simulated): cast each matmul's inputs to fp8 (e4m3) and back, multiply in fp32
+  - fine-grained scales: one per 1x128 tile of activations, one per 128x128 block of weights
+  - keep embeddings, output head, router, norms and attention in full precision
+  - the paper's check: fp8 loss curve vs full precision (gap under 0.25%)
+  - fp8 casts work on mps, real fp8 matmuls only on cpu, so no speed-up, only the numerics
+- yarn (peng et al. 2023, used by deepseek-v3): extend the context after pretraining
+  - pretrain with short sequences, stretch the rope frequencies the yarn way + attention temperature, train a little more
+  - loss on longer sequences with vs without the stretch, in stages like v3 (4k -> 32k -> 128k, scaled down)
+- deepseek-v3 dualpipe: pipeline schedule that overlaps computation and communication across gpus
+  - nothing to run on one device, only a timeline drawing of the schedule
+- embeddinggemma distillation: match a bigger teacher's embeddings (the paper uses gemini embedding)
+- embeddinggemma model souping: train on different data mixtures, average the weights
