@@ -188,6 +188,41 @@ isolates a shared expert that every token always goes through. Both add a
 load-balancing loss so the router doesn't send most tokens to the same
 experts. It ends by looking at which tokens each DeepSeekMoE expert takes.
 
+### DeepSeek-V3
+[`23-deepseek-v3.ipynb`](23-deepseek-v3.ipynb)
+
+A small DeepSeek-V3. Multi-head latent attention (MLA) compresses the keys and
+values into one small latent vector shared by all heads, so the key/value
+cache stores far less per token. The first block has a dense feed-forward
+network and the rest use a mixture of experts, kept balanced mainly by a
+routing bias that is adjusted after every step, with only a very small
+balancing loss. Multi-token prediction (MTP) adds a module that predicts one
+token further ahead. The notebook then uses that module for speculative
+decoding: it drafts a token, and the main model checks it on its next pass.
+
+### Sequence to Sequence (Seq2Seq)
+[`24-sequence-to-sequence.ipynb`](24-sequence-to-sequence.ipynb)
+
+The original sequence-to-sequence model: one LSTM reads the source sentence,
+and its final state is all a second LSTM gets to write the translation. It
+translates English sentences into a made-up toy language with its own words
+and word order, so every answer can be checked exactly. It trains the same
+model with the source reversed and in its original order, to show how much the
+paper's reversing trick helps. It also adds beam search, and uses principal
+component analysis (PCA) to compare the vectors of sentences that use the same
+words in different roles.
+
+### Sequence to Sequence with Attention
+[`25-attention-sequence-to-sequence.ipynb`](25-attention-sequence-to-sequence.ipynb)
+
+The first attention model for translation, on the same toy language. A
+bidirectional GRU encoder keeps a vector for every source word, and additive
+attention lets the decoder look back at all of them for each word it writes.
+It is trained next to the same model without attention (RNNsearch and
+RNNencdec in the paper), on shorter and longer sentences, and tested on
+sentences longer than any in training. It ends with the alignment matrix,
+which shows the source words each translated word looked at.
+
 ### Coming next
 See [`TODO`](TODO).
 
@@ -213,26 +248,22 @@ from modules import attention
 attention.MultiHeadAttention(...)
 ```
 
-The notebook cell that a module copies starts with a comment like
+The notebook cell that a module copies is marked with a comment like
 `# available for reuse in modules.attention`. The module copy can grow past
 the notebook version (e.g. `Attention` in `modules/attention.py` adds `causal`
 and `dropout`). Code that no later notebook reuses stays in its notebook only.
 
 ## Checkpoints
 
-Notebooks 14, 15, 20, 21 and 22 save the model with the best validation loss
-to `checkpoints/`, in a file named after the notebook, and load it back before
-using it: to predict, to fine-tune in 20, and to look at expert routing in 22.
-14, 15 and 20 also save the tokenizer vocabulary and the model config. The
-folder is git-ignored, so run the training cell once before the cells after
-it.
+Notebooks that train larger models save them to `checkpoints/`, along with the
+vocabulary and the model config. The folder is git-ignored, so run a
+notebook's training cells once before the cells that load its checkpoint.
 
 ## Devices
 
-Notebooks that train on an accelerator pick one with `devices.get_device()`
-from `modules/`: CUDA if available, then Apple's MPS, then the CPU. Notebook
-22 runs on the CPU on purpose, because its many small expert matrix
-multiplications are slower on MPS.
+Notebooks that use an accelerator pick one with `devices.get_device()` from
+`modules/`: CUDA if available, then Apple's MPS, then the CPU. Some run on the
+CPU on purpose when it is faster for that model, with a comment saying why.
 
 ## Formatting
 
