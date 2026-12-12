@@ -1,13 +1,3 @@
-# Sequence to sequence
-- 26 bart (lewis et al. 2019): pretrain a transformer encoder-decoder as a denoising autoencoder
-  - standard transformer encoder-decoder with gelu, init N(0, 0.02)
-  - noise: text infilling (spans of poisson(3) length replaced by one mask token, including empty spans, ~30% of tokens) + sentence permutation (every sentence shuffled)
-  - bidirectional encoder over the corrupted text, causal decoder rebuilds the original, cross-entropy on the whole output
-  - the paper's own comparison: each noise on its own (token masking, token deletion, text infilling, sentence permutation, document rotation)
-  - fine-tuning the paper's way: classification from the decoder's final token (same text into encoder and decoder), generation with beam search
-  - check: corrupt held-out shakespeare, see what it reconstructs
-  - this is the generator rag (28) starts from
-
 # Retrieval augmented generation
 - 27 dpr (karpukhin et al. 2020): dense passage retrieval
   - toy knowledge base: facts made up at random ("the color of zorb is teal"), a passage per entity, questions about them
