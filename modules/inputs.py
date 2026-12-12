@@ -1,5 +1,6 @@
-import torch
 import random
+
+import torch
 
 
 def read_text(path="inputs-shakespeare.txt"):
