@@ -1,19 +1,4 @@
 # Sequence to sequence
-- 24 seq2seq (sutskever et al. 2014): lstm encoder reads the source, its final (h, c) is the only thing the lstm decoder gets
-  - toy translation: a made-up language, word-for-word dictionary + a few local reorderings, so the alignment is mostly monotonic like english -> french
-  - variable lengths, eos ends the output, minibatches of one length
-  - as in the paper: stacked lstms, uniform init in [-0.08, 0.08], plain sgd (lr 0.7, halved on a schedule after a few epochs), clip gradient norm at 5
-  - teacher forcing in training, left-to-right beam search at the end (greedy = beam 1), exact match by length
-  - the paper's own trick: feed the source reversed, compare against as-is
-  - pca of the encoder's final state for related sentences: same meaning lands close, swapped word order lands apart (paper fig 2)
-- 25 attention seq2seq (bahdanau et al. 2014): the decoder looks at every encoder state instead of one final vector
-  - bidirectional gru encoder, annotation h_j = [forward; backward]
-  - additive attention: score = v . tanh(W s_{i-1} + U h_j), softmax over j, context = weighted sum of h_j
-  - gru decoder takes the previous word, its state and the context, starts from tanh(W . backward state of the first word)
-  - deep output: one maxout hidden layer over (decoder state, previous word, context), then softmax
-  - adadelta, beam search at test
-  - the paper's own comparison: with and without attention, each trained on sentences up to 30 and up to 50 words (rnnencdec-30/50 vs rnnsearch-30/50), accuracy by sentence length
-  - plot the attention weights as an alignment matrix
 - 26 bart (lewis et al. 2019): pretrain a transformer encoder-decoder as a denoising autoencoder
   - standard transformer encoder-decoder with gelu, init N(0, 0.02)
   - noise: text infilling (spans of poisson(3) length replaced by one mask token, including empty spans, ~30% of tokens) + sentence permutation (every sentence shuffled)
