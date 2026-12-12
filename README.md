@@ -237,6 +237,74 @@ jupyter notebook
 
 Then open a notebook (e.g. `01-perceptron.ipynb`) in the browser tab that opens.
 
+## Run on a remote GPU
+
+Any machine you can reach over SSH works, such as a rented [Vast.ai](https://vast.ai)
+instance with the PyTorch image. The notebooks stay on your computer and only
+run on the GPU, so the outputs end up in your local files, ready to commit.
+
+### Setup
+
+Add the machine to `~/.ssh/config` with the name `vast`, using the address and
+port from its SSH command:
+
+```
+Host vast
+    HostName <address>
+    Port <port>
+    User root
+    IdentityFile ~/.ssh/id_ed25519
+    ServerAliveInterval 30
+```
+
+Then install the one package the PyTorch image doesn't have:
+
+```
+ssh vast "uv pip install --python /venv/main/bin/python regex"
+```
+
+### Run a whole notebook
+
+`gpu.py` takes the number at the start of the notebook's name:
+
+```
+python3 gpu.py run <number>    # send the code, run every cell, save the outputs here
+python3 gpu.py pull <number>   # reconnect to a run, or collect a finished one
+python3 gpu.py stop <number>   # stop a run
+```
+
+The run carries on if the connection drops. When it finishes, the outputs
+replace the ones in the local notebook and its new checkpoints are copied to
+`checkpoints/`. If a cell fails, the local notebook is left as it was. Close the
+notebook in your editor first, or reload it afterwards.
+
+A notebook that loads another notebook's checkpoint needs it on the GPU machine:
+
+```
+rsync -azu --partial checkpoints vast:/workspace/nnnn/
+```
+
+### Run cell by cell
+
+Send the code, then start a Jupyter server on the GPU machine with a token you
+make up, and leave it running. Send the code again and restart the kernel after
+changing `modules/`.
+
+```
+rsync -az --exclude __pycache__ modules inputs-* vast:/workspace/nnnn/
+ssh -t -L 8899:localhost:8899 vast "cd /workspace/nnnn && /usr/local/bin/jupyter-server --allow-root --ip=127.0.0.1 --port=8899 --ServerApp.root_dir=/workspace/nnnn --IdentityProvider.token=<token>"
+```
+
+Open the local notebook in VS Code or Cursor, choose Select Kernel > Existing
+Jupyter Server, and enter `http://localhost:8899/?token=<token>`. Checkpoints
+stay on the GPU machine until you copy them back:
+
+```
+rsync -azu --partial vast:/workspace/nnnn/checkpoints .
+```
+
+Destroying the instance deletes everything on it, so copy the checkpoints first.
+
 ## Shared code
 
 Each notebook writes out the code it introduces. When a later notebook reuses
