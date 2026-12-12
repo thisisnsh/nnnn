@@ -13,13 +13,12 @@ class TokenAndPositionEmbedding(nn.Module):
             num_embeddings=max_sequence_length, embedding_dim=embedding_size
         )
 
+    # x: (B, T)
     def forward(self, x):
-        # x: (B, T) token ids
-
         # (T,)
         positions = torch.arange(x.size(1), device=x.device)
 
-        # (B, T, E) + (T, E) broadcasts to (B, T, E)
+        # (B, T, E) + (T, E) -> (B, T, E)
         return self.token_embedding(x) + self.position_embedding(positions)
 
 
@@ -32,8 +31,9 @@ def rope_angles(max_sequence_length, head_size, base):
     return angles.cos(), angles.sin()
 
 
+# x: (B, heads, T, K), cos: (T, K/2), sin: (T, K/2)
 def apply_rope(x, cos, sin):
-    # x is (B, heads, T, K)
+    # (B, heads, T, K) -> (B, heads, T, K/2) each
     even, odd = x[..., 0::2], x[..., 1::2]
     # (B, heads, T, K/2) * (T, K/2) -> (B, heads, T, K/2)
     rotated_even = even * cos - odd * sin

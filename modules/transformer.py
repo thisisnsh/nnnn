@@ -55,15 +55,17 @@ class Block(nn.Module):
         self.feed_forward_norm = nn.LayerNorm(embedding_size)
         self.feed_forward = FeedForward(embedding_size=embedding_size, dropout=dropout)
 
+    # x: (B, T, E), memory: (B, S, E)
     def forward(self, x, memory=None):
-        # x: (B, T, E), memory: (B, S, E) encoder output for cross-attention
+        # memory is the encoder output, only used by cross-attention
 
-        # (B, T, E)
+        # (B, T, E) -> (B, T, E)
         x = x + self.self_attention(self.self_attention_norm(x))
         if self.cross_attention is not None:
+            # (B, T, E), (B, S, E) -> (B, T, E)
             x = x + self.cross_attention(self.cross_attention_norm(x), memory)
 
-        # (B, T, E)
+        # (B, T, E) -> (B, T, E)
         x = x + self.feed_forward(self.feed_forward_norm(x))
         return x
 
@@ -103,5 +105,5 @@ class Transformer(nn.Module):
         )
 
     def forward(self, x):
-        # (B, T) token ids -> (B, T, E) -> blocks -> (B, T, V) logits
+        # (B, T) -> (B, T, E) -> (B, T, V)
         return self.layers(x)

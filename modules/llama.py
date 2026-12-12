@@ -24,7 +24,7 @@ class LlamaBlock(nn.Module):
         )
 
     def forward(self, x, cos, sin, start_position, cache=None):
-        # (B, T, E)
+        # (B, T, E) -> (B, T, E)
         x = x + self.attention(
             self.attention_norm(x),
             cos=cos,
@@ -32,7 +32,7 @@ class LlamaBlock(nn.Module):
             start_position=start_position,
             cache=cache,
         )
-        # (B, T, E)
+        # (B, T, E) -> (B, T, E)
         x = x + self.feed_forward(self.feed_forward_norm(x))
         return x
 
@@ -85,7 +85,7 @@ class Llama(nn.Module):
         x = self.token_embedding(token_ids)
         for index, block in enumerate(self.blocks):
             cache = caches[index] if caches is not None else None
-            # (B, T, E)
+            # (B, T, E) -> (B, T, E)
             x = block(
                 x,
                 cos=self.cos,

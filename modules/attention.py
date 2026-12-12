@@ -31,22 +31,21 @@ class Attention(nn.Module):
         )
         self.register_buffer("mask", tensor=tril, persistent=False)
 
+    # x: (B, T, E), memory: (B, S, E), padding_mask: (B, S)
     def forward(self, x, memory=None, padding_mask=None):
         # self-attention, x attends to itself, when memory is not given
         # cross-attention, queries from x, keys/values from memory (encoder output), when memory is given
         # padding mask is True where the key position is [PAD]
 
-        # x: (B, T, E), memory: (B, S, E), S = T for self-attention
+        # S = T for self-attention
         if memory is None:
             memory = x
 
-        # (B, T, K)
+        # (B, T, E) -> (B, T, K)
         query = self.query(x)
-
-        # (B, S, K)
+        # (B, S, E) -> (B, S, K)
         key = self.key(memory)
-
-        # (B, S, K)
+        # (B, S, E) -> (B, S, K)
         value = self.value(memory)
 
         T = x.size(1)
@@ -56,13 +55,12 @@ class Attention(nn.Module):
         if self.causal:
             scores = scores.masked_fill(~self.mask[:T, :T], value=float("-inf"))
 
-        # padding_mask: (B, S)
         if padding_mask is not None:
-            # (B, 1, S)
+            # (B, S) -> (B, 1, S)
             padding_mask = padding_mask.reshape(padding_mask.size(0), 1, -1)
             scores = scores.masked_fill(padding_mask, value=float("-inf"))
 
-        # (B, T, S)
+        # (B, T, S) -> (B, T, S)
         weights = torch.softmax(scores, dim=-1)
 
         # (B, T, S) @ (B, S, K) -> (B, T, K)
@@ -91,18 +89,19 @@ class MultiHeadAttention(nn.Module):
         )
         self.dropout = nn.Dropout(dropout)
 
+    # x: (B, T, E), memory: (B, S, E), padding_mask: (B, S)
     def forward(self, x, memory=None, padding_mask=None):
-        # x: (B, T, E), memory: (B, S, E)
         head_outputs = []
         for head in self.heads:
-            # (B, T, K)
+            # (B, T, E), (B, S, E) -> (B, T, K)
             head_output = head(x, memory, padding_mask)
             head_outputs.append(head_output)
 
-        # head_count * (B, T, K) -> (B, T, E), since K = E // head_count
+        # K = E // head_count
+        # head_count x (B, T, K) -> (B, T, E)
         concatenated = torch.cat(head_outputs, dim=-1)
 
-        # (B, T, E)
+        # (B, T, E) -> (B, T, E)
         return self.dropout(self.output_projection(concatenated))
 
 
@@ -126,8 +125,8 @@ class GroupedQueryAttention(nn.Module):
             head_count * self.head_size, embedding_size, bias=False
         )
 
+    # x: (B, T, E)
     def forward(self, x, cos, sin, start_position, cache=None):
-        # x: (B, T, E)
         batch_size, sequence_length, _ = x.shape
 
         # (B, T, E) -> (B, T, H * K) -> (B, T, H, K) -> (B, H, T, K)
@@ -152,14 +151,15 @@ class GroupedQueryAttention(nn.Module):
         cos = cos[start_position : start_position + sequence_length, :]
         sin = sin[start_position : start_position + sequence_length, :]
 
-        # (B, H, T, K)
+        # (B, H, T, K) -> (B, H, T, K)
         query = embeddings.apply_rope(query, cos=cos, sin=sin)
-        # (B, G, T, K)
+        # (B, G, T, K) -> (B, G, T, K)
         key = embeddings.apply_rope(key, cos=cos, sin=sin)
 
         if cache is not None:
             if "key" in cache:
-                # past + new along time: (B, G, S_past, K) + (B, G, T, K) -> (B, G, S, K)
+                # past + new along time
+                # (B, G, S_past, K), (B, G, T, K) -> (B, G, S, K)
                 key = torch.cat([cache["key"], key], dim=2)
                 value = torch.cat([cache["value"], value], dim=2)
             cache["key"] = key
@@ -180,10 +180,11 @@ class GroupedQueryAttention(nn.Module):
         mask = torch.ones(
             sequence_length, total_length, dtype=torch.bool, device=x.device
         ).tril(diagonal=total_length - sequence_length)
-        # mask broadcasts over B and H, (B, H, T, S)
+        # mask broadcasts over B and H
+        # (B, H, T, S) -> (B, H, T, S)
         scores = scores.masked_fill(~mask, float("-inf"))
 
-        # (B, H, T, S)
+        # (B, H, T, S) -> (B, H, T, S)
         weights = torch.softmax(scores, dim=-1)
         # (B, H, T, S) @ (B, H, S, K) -> (B, H, T, K)
         output = weights @ value

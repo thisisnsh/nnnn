@@ -11,10 +11,11 @@ def train_recurrent(
         # create batches
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
 
-        # (B, T)
+        # (N, T) -> (B, T) each
         x_batch, y_batch = x_train[batch], y_train[batch]
 
-        # forward pass, (B, T, V)
+        # forward pass
+        # (B, T) -> (B, T, V)
         train_logits, _ = model(x_batch)
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
@@ -61,7 +62,7 @@ def train(
         # create batches
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
 
-        # (B, T)
+        # (N, T) -> (B, T) each
         x_batch, y_batch = x_train[batch], y_train[batch]
 
         # mask tokens for encoder
@@ -70,10 +71,11 @@ def train(
 
         x_batch, y_batch = x_batch.to(device), y_batch.to(device)
 
-        # forward pass, (B, T, V)
+        # forward pass
+        # (B, T) -> (B, T, V)
         train_logits = model(x_batch)
 
-        # (B * T, V) logits against (B * T,) targets
+        # (B * T, V), (B * T,) -> ()
         train_loss = nn.functional.cross_entropy(
             input=train_logits.flatten(end_dim=1), target=y_batch.flatten()
         )
@@ -95,7 +97,7 @@ def train(
                 if mask_tokens:
                     positions = y_val != -100
 
-                    # (B, T)
+                    # (B, T, V) -> (B, T)
                     predicted = val_logits.argmax(dim=-1)
                     accuracy = (predicted[positions] == y_val[positions]).float().mean()
                     print(f"Step {step}: masked accuracy: {accuracy.item()}")
@@ -137,10 +139,10 @@ def train_mixture_of_experts(
 
         # (B,)
         batch = torch.randint(low=0, high=len(x_train), size=(batch_size,))
-        # (B, T)
+        # (N, T) -> (B, T) each
         x_batch, y_batch = x_train[batch].to(device), y_train[batch].to(device)
 
-        # (B, T, V)
+        # (B, T) -> (B, T, V)
         logits = model(x_batch)
         cross_entropy = nn.functional.cross_entropy(
             input=logits.flatten(end_dim=1), target=y_batch.flatten()
@@ -156,8 +158,9 @@ def train_mixture_of_experts(
                 val_loss = nn.functional.cross_entropy(
                     input=val_logits.flatten(end_dim=1), target=y_val.flatten()
                 )
-                # (R,): share of layer-0 picks per expert
+                # share of layer 0 picks per expert
                 layer_indices = model.blocks[0].mixture_of_experts.expert_indices
+                # (N, k) -> (R,)
                 share = (
                     torch.bincount(layer_indices.flatten()).float()
                     / layer_indices.numel()
