@@ -137,3 +137,81 @@ class ToyLanguage:
     # the paper's trick: the first source words end up close to the first target words
     def reverse_sources(self, data):
         return {length: (x.flip(1), y) for length, (x, y) in data.items()}
+
+
+class KnowledgeBase:
+    def __init__(self, entity_count, seed):
+        self.rng = random.Random(seed)
+        self.values = {
+            "color": "red blue green yellow purple orange teal pink brown grey white black golden silver scarlet violet".split(),
+            "city": "verona padua mantua venice rome milan florence naples pisa vienna athens ephesus london paris dover york".split(),
+            "job": "baker tailor sailor soldier farmer doctor painter smith cook gardener miller barber hunter singer poet priest".split(),
+            "food": "bread cheese apples fish honey rice beans soup plums cherries onions eggs butter grapes figs nuts".split(),
+            "pet": "dog cat horse goat sheep hawk raven fox rabbit mouse snake frog duck goose pig hen".split(),
+        }
+        # (first sentence of a passage, any later sentence)
+        self.statements = {
+            "color": ("the color of {name} is {value}.", "their color is {value}."),
+            "city": ("{name} lives in {value}.", "they live in {value}."),
+            "job": ("{name} works as a {value}.", "they work as a {value}."),
+            "food": ("{name} eats {value}.", "they eat {value}."),
+            "pet": ("the pet of {name} is a {value}.", "their pet is a {value}."),
+            "friend": ("the friend of {name} is {value}.", "their friend is {value}."),
+            "rival": ("the rival of {name} is {value}.", "their rival is {value}."),
+        }
+        self.questions = {
+            "color": ["what is the color of {name}?", "which color does {name} have?"],
+            "city": ["where does {name} live?", "in which city is the home of {name}?"],
+            "job": ["what is the job of {name}?", "what does {name} do for work?"],
+            "food": ["what does {name} eat?", "which food does {name} like?"],
+            "pet": ["what is the pet of {name}?", "which animal does {name} keep?"],
+        }
+        self.names = self.make_names(entity_count)
+        self.facts = [self.make_facts(index) for index in range(entity_count)]
+        self.passages = [self.make_passage(index) for index in range(entity_count)]
+
+    def make_names(self, count):
+        consonants, vowels = "bdfgklmnprstvz", "aeiou"
+        names = []
+        while len(names) < count:
+            name = "".join(
+                self.rng.choice(letters)
+                for letters in (consonants, vowels, consonants, vowels, consonants)
+            )
+            if name not in names:
+                names.append(name)
+        return names
+
+    def make_facts(self, index):
+        facts = {
+            attribute: self.rng.choice(values)
+            for attribute, values in self.values.items()
+        }
+        others = self.names[:index] + self.names[index + 1 :]
+        facts["friend"], facts["rival"] = self.rng.sample(others, k=2)
+        return facts
+
+    def make_passage(self, index):
+        attributes = self.rng.sample(list(self.statements), k=len(self.statements))
+        sentences = []
+        for position, attribute in enumerate(attributes):
+            first, later = self.statements[attribute]
+            template = first if position == 0 else later
+            sentences.append(
+                template.format(
+                    name=self.names[index], value=self.facts[index][attribute]
+                )
+            )
+        return " ".join(sentences)
+
+    # every question about one person: (question, passage index, answer)
+    def make_questions(self, index):
+        return [
+            (
+                template.format(name=self.names[index]),
+                index,
+                self.facts[index][attribute],
+            )
+            for attribute, templates in self.questions.items()
+            for template in templates
+        ]
