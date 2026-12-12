@@ -237,73 +237,86 @@ jupyter notebook
 
 Then open a notebook (e.g. `01-perceptron.ipynb`) in the browser tab that opens.
 
-## Run on a remote GPU
+<details>
+<summary><b>Run on a cloud GPU</b></summary>
 
-Any machine you can reach over SSH works, such as a rented [Vast.ai](https://vast.ai)
-instance with the PyTorch image. The notebooks stay on your computer and only
-run on the GPU, so the outputs end up in your local files, ready to commit.
+The notebooks stay on your computer and only the kernel runs on the GPU, so the
+outputs end up in your local files. These steps are for a
+[Vast.ai](https://vast.ai) instance with the PyTorch image.
 
-### Setup
-
-Add the machine to `~/.ssh/config` with the name `vast`, using the address and
-port from its SSH command:
+#### 1. Add your SSH key
 
 ```
+cat ~/.ssh/id_ed25519.pub
+```
+
+Add the printed public key to the instance with its key button on Vast.ai.
+
+#### 2. Set up the SSH config
+
+Use the address and port from the instance's SSH command. For a later instance,
+edit this entry instead of adding another.
+
+```
+cat >> ~/.ssh/config <<'EOF'
+
 Host vast
     HostName <address>
     Port <port>
     User root
     IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
     ServerAliveInterval 30
+EOF
 ```
 
-Then install the one package the PyTorch image doesn't have:
+#### 3. Generate a token
+
+The Jupyter server uses it as a password. Run the next step in the same terminal,
+so that `$TOKEN` is still set.
 
 ```
-ssh vast "uv pip install --python /venv/main/bin/python regex"
+TOKEN=$(openssl rand -hex 16)
+echo "http://localhost:8899/?token=$TOKEN"
 ```
 
-### Run a whole notebook
+#### 4. Set up the server
 
-`gpu.py` takes the number at the start of the notebook's name:
-
-```
-python3 gpu.py run <number>    # send the code, run every cell, save the outputs here
-python3 gpu.py pull <number>   # reconnect to a run, or collect a finished one
-python3 gpu.py stop <number>   # stop a run
-```
-
-The run carries on if the connection drops. When it finishes, the outputs
-replace the ones in the local notebook and its new checkpoints are copied to
-`checkpoints/`. If a cell fails, the local notebook is left as it was. Close the
-notebook in your editor first, or reload it afterwards.
-
-A notebook that loads another notebook's checkpoint needs it on the GPU machine:
+Send the code from the repo folder, since the kernel imports `modules/` on the
+instance, and install the one package the image doesn't have. Then start the
+server. After changing `modules/`, run the `rsync` line again and restart the
+kernel.
 
 ```
-rsync -azu --partial checkpoints vast:/workspace/nnnn/
-```
-
-### Run cell by cell
-
-Send the code, then start a Jupyter server on the GPU machine with a token you
-make up, and leave it running. Send the code again and restart the kernel after
-changing `modules/`.
-
-```
+ssh vast "mkdir -p /workspace/nnnn/checkpoints"
 rsync -az --exclude __pycache__ modules inputs-* vast:/workspace/nnnn/
-ssh -t -L 8899:localhost:8899 vast "cd /workspace/nnnn && /usr/local/bin/jupyter-server --allow-root --ip=127.0.0.1 --port=8899 --ServerApp.root_dir=/workspace/nnnn --IdentityProvider.token=<token>"
+ssh vast "uv pip install --python /venv/main/bin/python regex"
+ssh vast "setsid nohup /usr/local/bin/jupyter-server --allow-root --ip=127.0.0.1 --port=8899 --ServerApp.root_dir=/workspace/nnnn --IdentityProvider.token=$TOKEN > /tmp/jupyter.log 2>&1 < /dev/null &"
 ```
+
+Open a tunnel to the server and leave it running. It reconnects if the
+connection drops.
+
+```
+while true; do ssh -N -o ExitOnForwardFailure=yes -L 8899:localhost:8899 vast; sleep 2; done
+```
+
+#### 5. Select the kernel in the IDE
 
 Open the local notebook in VS Code or Cursor, choose Select Kernel > Existing
-Jupyter Server, and enter `http://localhost:8899/?token=<token>`. Checkpoints
-stay on the GPU machine until you copy them back:
+Jupyter Server, and enter the address printed in step 3.
+
+#### 6. Copy the checkpoints back
+
+Checkpoints are saved on the instance, and destroying it deletes them. This
+copies them to `checkpoints/`, replacing a local file only if the instance has a
+newer one. It never deletes local files.
 
 ```
 rsync -azu --partial vast:/workspace/nnnn/checkpoints .
 ```
 
-Destroying the instance deletes everything on it, so copy the checkpoints first.
+</details>
 
 ## Shared code
 
