@@ -332,6 +332,22 @@ it goes. It needs the GPT-2 files (`model.safetensors`, `vocab.json`,
 
 </details>
 
+<details>
+<summary><a href="30-word2vec.ipynb">30</a> <b>Word2Vec</b></summary>
+
+Learning a vector for every word from the words around it, trained on Wikipedia
+text. Words that often appear together are first merged into phrases, like
+`new_york`, and very common words are dropped at random (subsampling). The main
+model is skip-gram, where the middle word predicts its neighbours, trained with
+negative sampling: telling a real neighbour from random noise words. The vectors
+are checked with nearest neighbours and with analogies, like "France is to Paris
+as Japan is to what". It ends by comparing the main model with continuous bag of
+words (CBOW), with hierarchical softmax over a Huffman tree, and with no
+subsampling. It needs the raw WikiText-103 file `wiki.train.raw` in
+`checkpoints/wikitext-103/`.
+
+</details>
+
 ### Coming next
 See [`TODO`](TODO).
 
