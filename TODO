@@ -1,12 +1,4 @@
 # Embedding models
-- 30 word2vec (mikolov et al. 2013): skip-gram, each word predicts the words around it
-  - cbow, the paper's other model: the average of the surrounding words predicts the middle word
-  - window size sampled per word, so nearer words count more
-  - negative sampling: logistic loss on the real context word vs k noise words drawn from unigram^0.75
-  - the paper's comparison: hierarchical softmax (huffman tree over the vocab) vs negative sampling
-  - subsampling of frequent words (drop w with probability 1 - sqrt(t / f(w)))
-  - phrases: join frequent pairs into one token, score = (count(ab) - delta) / (count(a) * count(b))
-  - nearest neighbours by cosine, analogies (king - man + woman)
 - 31 embeddinggemma (google 2025): one vector per text for search, clustering, similarity
   - backbone: an encoder taken from a pretrained encoder-decoder (the paper uses t5gemma; 26's bart encoder is the same idea)
   - task prefixes on the input, e.g. "task: search result | query: ..." and "title: none | text: ..."
