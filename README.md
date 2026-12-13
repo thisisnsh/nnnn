@@ -286,6 +286,52 @@ pretraining with each kind of noise on its own, against no pretraining.
 
 </details>
 
+<details>
+<summary><a href="27-dense-passage-retrieval.ipynb">27</a> <b>Dense Passage Retrieval (DPR)</b></summary>
+
+Finding the passage that answers a question, over made-up people with one
+passage of random facts each. It starts with BM25, which scores passages by the
+words they share with the question. DPR then uses two encoders that start from
+the BERT in notebook 20, one for questions and one for passages, and scores a
+pair by the dot product of their `[CLS]` vectors. It trains with the other
+passages in the batch and one hard negative from BM25 as wrong answers. Both
+are measured by how often the right passage is in the top results, on people
+never seen in training, along with a hybrid of the two scores. It ends by
+comparing kinds of negatives and batch sizes, as in the paper.
+
+</details>
+
+<details>
+<summary><a href="28-retrieval-augmented-generation.ipynb">28</a> <b>Retrieval-Augmented Generation (RAG)</b></summary>
+
+The original RAG: the DPR retriever from notebook 27 finds passages, and the BART
+from notebook 26 reads them and writes the answer. The generator and the question
+encoder train together from the answers alone, without being told which passage
+is right, by summing the answer's probability over all retrieved passages. It
+builds both versions from the paper: RAG-Token can use a different passage for
+each token, and RAG-Sequence uses one passage for the whole answer. Changing the
+facts in the passages then shows that answers come from the passages and not from
+the model's memory. It ends by comparing no retrieval, BM25 and a frozen question
+encoder.
+
+</details>
+
+<details>
+<summary><a href="29-in-context-retrieval-augmented-language-model.ipynb">29</a> <b>In-Context Retrieval-Augmented Language Model (RALM)</b></summary>
+
+Retrieval with no training at all: a passage is placed in front of the text, and
+a frozen language model reads it as context. It loads the real GPT-2 weights into
+a GPT-2 written from scratch, with its tokenizer, and searches Wikipedia passages
+with BM25 on an inverted index, using the most recent tokens as the query. It
+measures perplexity with no passage, a random passage and a retrieved one, then
+varies the query length, the context window and how often it retrieves. It also
+lets GPT-2 itself rerank the passages, and generates text that retrieves again as
+it goes. It needs the GPT-2 files (`model.safetensors`, `vocab.json`,
+`merges.txt`) in `checkpoints/gpt2/` and the raw WikiText-103 files
+(`wiki.train.raw`, `wiki.valid.raw`) in `checkpoints/wikitext-103/`.
+
+</details>
+
 ### Coming next
 See [`TODO`](TODO).
 
@@ -383,9 +429,10 @@ rsync -azu --partial vast:/workspace/nnnn/checkpoints .
 
 ## Checkpoints
 
-Notebooks that train larger models save them to `checkpoints/`, along with the
-vocabulary and the model config. The folder is git-ignored, so run a
-notebook's training cells once before the cells that load its checkpoint.
+Notebooks that train larger models save them to `checkpoints/`, usually along
+with the vocabulary and the model config. The folder is git-ignored, so run a
+notebook's training cells once before the cells that load its checkpoint. Some
+notebooks start from an earlier notebook's checkpoint, so run that one first.
 
 ## Formatting
 
