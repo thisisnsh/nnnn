@@ -2,7 +2,7 @@ from collections import Counter
 from itertools import chain
 
 import regex
-
+import json
 
 class CharTokenizer:
     def __init__(self):
@@ -182,3 +182,53 @@ class WordPiece:
             else:
                 text += " " + token
         return text.strip()
+
+
+class GPT2Tokenizer:
+    def __init__(self, path):
+        with open(path + "vocab.json", encoding="utf-8") as f:
+            self.token_to_id = json.load(f)
+        self.id_to_token = {index: token for token, index in self.token_to_id.items()}
+        with open(path + "merges.txt", encoding="utf-8") as f:
+            # the first line is a version comment
+            lines = f.read().split("\n")[1:]
+        # an earlier merge has a lower rank
+        self.ranks = {
+            tuple(line.split()): rank for rank, line in enumerate(lines) if line
+        }
+        self.pattern = regex.compile(
+            r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"
+        )
+        self.cache = {}
+
+        # visible bytes stay as they are, the rest move to 256 and up
+        printable = [*range(33, 127), *range(161, 173), *range(174, 256)]
+        others = [byte for byte in range(256) if byte not in printable]
+        self.byte_to_char = {byte: chr(byte) for byte in printable}
+        self.byte_to_char |= {byte: chr(256 + i) for i, byte in enumerate(others)}
+        self.char_to_byte = {char: byte for byte, char in self.byte_to_char.items()}
+
+    def encode_word(self, word):
+        tokens = [self.byte_to_char[byte] for byte in word.encode("utf-8")]
+        while len(tokens) > 1:
+            pairs = list(zip(tokens, tokens[1:]))
+            best = min(pairs, key=lambda pair: self.ranks.get(pair, float("inf")))
+            if best not in self.ranks:
+                break
+            i = pairs.index(best)
+            tokens[i : i + 2] = [best[0] + best[1]]
+        return [self.token_to_id[token] for token in tokens]
+
+    def encode(self, text):
+        token_ids = []
+        for word in self.pattern.findall(text):
+            if word not in self.cache:
+                self.cache[word] = self.encode_word(word)
+            token_ids.extend(self.cache[word])
+        return token_ids
+
+    def decode(self, token_ids):
+        chars = "".join(self.id_to_token[token_id] for token_id in token_ids)
+        return bytes(self.char_to_byte[char] for char in chars).decode(
+            "utf-8", errors="replace"
+        )
