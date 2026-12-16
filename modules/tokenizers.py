@@ -1,8 +1,9 @@
+import json
 from collections import Counter
 from itertools import chain
 
 import regex
-import json
+
 
 class CharTokenizer:
     def __init__(self):
