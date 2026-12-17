@@ -1,18 +1,3 @@
-# Decision models
-- 32 jeva (li & wang 2026, arxiv 2610.18773): a system one model, picks among options in one forward pass
-  - re-read the paper before building: only its first half was checked when this was written
-  - toy data like the paper's curriculum: pick an intent among k options, yes/no verification, scores, and requests where no option fits
-  - shared decoder backbone (a small pretrained gpt), lora adapters, last-token pooling + bias-free projections
-  - request and each option encoded separately, options see only the decision type and their own text
-    - no order bias (permutation invariant), any number of options, option vectors can be cached
-  - one decision block: the request state attends over the option keys/values, swiglu feed-forward, residual
-  - score_i = dot(request, option_i), q = softmax(score / temperature)
-  - coverage gate: p(none fits) = 1 - sigmoid((max score - b) / temperature), no "none" option needed
-  - typed outputs: choice (q), yes/no (probability of the yes option), score (sum of q_i * value_i)
-  - loss: joint cross-entropy over "none" + the options
-  - checks: shuffle the options (flip rate should be 0), null auroc, brier, reliability (0.9 confidence right 90% of the time)
-  - cache: encode the options once and reuse them across requests, time it against re-encoding; more options at test than in training
-
 # Image models (mnist)
 - 33 lenet-5 (lecun et al. 1998): convolutional network for digits
   - pad mnist's 28x28 to 32x32
