@@ -1,6 +1,7 @@
+import json
+
 import torch
 import torch.nn as nn
-import json
 
 
 class GPT2Block(nn.Module):
