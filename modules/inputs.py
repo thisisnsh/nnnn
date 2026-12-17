@@ -1,5 +1,6 @@
 import random
 
+import regex
 import torch
 
 
@@ -28,6 +29,70 @@ def make_sequences(ids, sequence_length, step, shift=1):
         x = ids.unfold(dimension=0, size=sequence_length, step=step)
         y = x
     return x, y
+
+
+# rows: B lists of token ids
+def pad(rows, pad_token_id, device, bos_token_id=None, eos_token_id=None):
+    start = [] if bos_token_id is None else [bos_token_id]
+    end = [] if eos_token_id is None else [eos_token_id]
+    rows = [start + list(row) + end for row in rows]
+    length = max(len(row) for row in rows)
+    # (B, longest row)
+    return torch.tensor(
+        [row + [pad_token_id] * (length - len(row)) for row in rows], device=device
+    )
+
+
+# BART's text infilling: replace a whole span with one mask
+def infill(token_ids, mask_token_id, noise_ratio, span_mean):
+    token_ids = list(token_ids)
+    remaining = round(noise_ratio * len(token_ids))
+    while remaining > 0:
+        # a span of 0 tokens inserts a mask without removing anything
+        span = min(int(torch.poisson(torch.tensor(span_mean))), remaining)
+        start = random.randint(0, len(token_ids) - span)
+        # spans never overlap
+        if mask_token_id in token_ids[start : start + span]:
+            continue
+        token_ids[start : start + span] = [mask_token_id]
+        remaining -= span
+    return token_ids
+
+
+# undo the spaces that wikitext puts around punctuation
+def clean_wikitext(text):
+    text = regex.sub(r" @(.)@ ", r"\1", text)
+    text = regex.sub(r" ([.,;:!?)\]%])", r"\1", text)
+    text = regex.sub(r"([(\[]) ", r"\1", text)
+    return text.replace(" 's", "'s").replace(" 't", "'t")
+
+
+# wikitext as (title, section, text) passages of passage_words words
+# stops before article number article_count + 1
+def read_wikitext_passages(path, passage_words, min_passage_words, article_count=None):
+    passages = []
+    title = section = ""
+    titles = set()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            # " = Title = " starts an article, " = = Section = = " a section
+            heading = regex.fullmatch(r" (=(?: =)*) (.+?) \1 \n", line)
+            if heading:
+                if heading[1] == "=":
+                    if len(titles) == article_count:
+                        break
+                    title, section = clean_wikitext(heading[2]), ""
+                    titles.add(title)
+                elif heading[1] == "= =":
+                    section = clean_wikitext(heading[2])
+                continue
+            words = clean_wikitext(line).split()
+            for start in range(0, len(words), passage_words):
+                chunk = words[start : start + passage_words]
+                # skip a short leftover at the end of a paragraph
+                if len(chunk) >= min_passage_words:
+                    passages.append((title, section, " ".join(chunk)))
+    return passages
 
 
 class ToyLanguage:
