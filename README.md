@@ -348,6 +348,47 @@ subsampling. It needs the raw WikiText-103 file `wiki.train.raw` in
 
 </details>
 
+<details>
+<summary><a href="31-embeddinggemma.ipynb">31</a> <b>EmbeddingGemma</b></summary>
+
+A small text embedding model built the way EmbeddingGemma is: start from the
+encoder of a pretrained encoder-decoder, average its token vectors (mean
+pooling), and add two linear layers. Here the encoder-decoder is a small BART,
+pretrained on Wikipedia with text infilling and using GPT-2's tokenizer cut
+down to its first merges. Each text starts with a task prompt, like
+`task: search result | query: `. It trains with a contrastive loss over the
+other texts in the batch, a spread-out loss that pushes unrelated texts apart,
+and Matryoshka learning, so the first 128, 64 or 32 numbers of a vector still
+work on their own. A second stage adds hard negatives found by the first-stage
+model. It is tested on articles never seen in training, both on search
+(section headings as queries, against BM25) and on finding passages from the
+same article. It ends by comparing no hard negatives, the paper's hardness
+weight, no Matryoshka, no spread-out loss and a random start. It needs the
+GPT-2 tokenizer files in `checkpoints/gpt2/` and the raw WikiText-103 files in
+`checkpoints/wikitext-103/`.
+
+</details>
+
+<details>
+<summary><a href="32-jeva.ipynb">32</a> <b>JEVA Decision Model</b></summary>
+
+A fast "System 1" decision model, following the JEVA paper, that picks among
+options in one forward pass instead of writing an answer. The request
+(decision type, question and state) and each option are encoded separately by
+GPT-2 with LoRA adapters, so the options never see each other and their order
+can't matter. A decision block lets the request attend over the options,
+scores each option by a dot product, and a coverage gate gives the probability
+that none of them fits. It learns three kinds of decision on Wikipedia
+passages: choosing the article a passage comes from, a yes/no question, and a
+score for how related two passages are. It ends with the paper's checks:
+choosing when the right answer may be missing, shuffling the options, how well
+the yes/no confidence matches how often it is right, and choosing among up to
+2,048 options whose vectors are computed once and cached. It needs the
+GPT-2 files in `checkpoints/gpt2/` and the raw WikiText-103 files in
+`checkpoints/wikitext-103/`.
+
+</details>
+
 ### Coming next
 See [`TODO`](TODO).
 
